@@ -3,6 +3,7 @@
 //   ?acao=transcrever  → áudio do ditado → texto (Whisper)
 //   ?acao=rdo          → relato do dia → campos do RDO (JSON)
 //   ?acao=resumo       → RDOs da semana → resumo executivo (JSON)
+//   ?acao=legenda      → foto da obra → legenda técnica curta + etapa provável (JSON, modelo de visão)
 // Só funciona para quem está logado e com teste/plano ativo na conta aberta (a própria ou a da equipe).
 // Publicar:  supabase functions deploy obra-ia
 
@@ -11,6 +12,9 @@ const MODELO = "llama-3.3-70b-versatile";
 const MAX_TEXTO = 6000;
 const MAX_DADOS = 32000;
 const MAX_AUDIO = 8 * 1024 * 1024;
+const MAX_IMAGEM = 1_500_000; // data URL da foto já reduzida no app (~800 px)
+// modelos de visão do Groq, em ordem de preferência (o secret VISION_MODEL troca o primeiro sem novo deploy)
+const MODELOS_VISAO = [Deno.env.get("VISION_MODEL") || "", "qwen/qwen3.8-27b", "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"].filter(Boolean);
 
 function cors(origin: string | null) {
   const env = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -49,6 +53,48 @@ Escreva para o responsável técnico e o cliente. Responda SOMENTE um objeto JSO
  "riscos": ["atrasos, ocorrências, paralisações, falta de registro, ressalvas do cliente — só o que os dados mostram"],
  "recomendacoes": ["ações práticas para a próxima semana"]}
 Use apenas os dados recebidos; não invente números nem fatos. Listas com no máximo 6 itens. Português do Brasil, tom profissional e direto.`;
+
+const SISTEMA_LEGENDA = `Você escreve legendas de fotos para o relatório diário de obra (RDO) de um engenheiro civil no Brasil.
+Olhe a foto e descreva o serviço, o elemento construtivo ou a situação que aparece, de forma técnica e objetiva.
+Responda SOMENTE um objeto JSON: {"legenda": "frase de 4 a 16 palavras, sem ponto final", "etapa": "nome EXATO de uma das etapas recebidas que combina com a foto, ou null"}.
+Exemplos de legenda: "Execução de alvenaria de vedação com bloco cerâmico no 1º pavimento", "Armação de vigas e fôrmas da laje prontas para concretagem", "Infiltração com mancha de umidade na parede da fachada".
+Regras: só descreva o que está visível; não invente local, quantidade ou pavimento que não dê para ver; não cite pessoas pelo nome; ignore a faixa de texto com data/GPS gravada na foto; português do Brasil.`;
+
+function extrairJSON(t: string) {
+  t = String(t || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  try { return JSON.parse(t); } catch (_) { /* segue */ }
+  const m = t.match(/\{[\s\S]*\}/);
+  if (m) { try { return JSON.parse(m[0]); } catch (_) { /* segue */ } }
+  return { legenda: t.split("\n")[0].replace(/^["']|["']$/g, "").slice(0, 160), etapa: null };
+}
+
+// tenta os modelos de visão em ordem; se um não existir mais ou recusar o formato, passa para o próximo
+async function groqVisao(key: string, imagem: string, contexto: string) {
+  let ultimo = "";
+  for (const modelo of MODELOS_VISAO) {
+    for (const extra of [{ response_format: { type: "json_object" }, reasoning_effort: "none" }, { reasoning_effort: "none" }, {}]) {
+      const r = await fetch(`${GROQ}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model: modelo, temperature: 0.2, max_completion_tokens: 300, ...extra,
+          messages: [
+            { role: "system", content: SISTEMA_LEGENDA },
+            { role: "user", content: [{ type: "text", text: contexto }, { type: "image_url", image_url: { url: imagem } }] },
+          ],
+        }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        return extrairJSON(j.choices?.[0]?.message?.content || "");
+      }
+      ultimo = modelo + " " + r.status;
+      // 400: parâmetro não aceito por este modelo → tenta sem ele; 404 (modelo retirado) ou outro erro → próximo modelo
+      if (r.status !== 400) break;
+    }
+  }
+  throw new Error("falha na IA de imagem (" + ultimo + ")");
+}
 
 async function groqJSON(key: string, sistema: string, usuario: string) {
   const r = await fetch(`${GROQ}/chat/completions`, {
@@ -124,6 +170,18 @@ Deno.serve(async (req) => {
       if (!dados) return json({ erro: "sem dados" }, 400, headers);
       if (dados.length > MAX_DADOS) return json({ erro: "dados grandes demais" }, 413, headers);
       return json(await groqJSON(key, SISTEMA_RESUMO, dados), 200, headers);
+    }
+
+    if (acao === "legenda") {
+      const imagem = String(corpo.imagem || "");
+      if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(imagem)) return json({ erro: "imagem inválida" }, 400, headers);
+      if (imagem.length > MAX_IMAGEM) return json({ erro: "imagem grande demais" }, 413, headers);
+      const etapas = (Array.isArray(corpo.etapas) ? corpo.etapas : []).map((e) => String(e).slice(0, 80)).slice(0, 40);
+      const contexto = `Obra: ${String(corpo.obra || "").slice(0, 120)}\nEtapas do cronograma: ${etapas.length ? etapas.join("; ") : "(nenhuma)"}\nEscreva a legenda desta foto.`;
+      const j = await groqVisao(key, imagem, contexto);
+      const legenda = String(j.legenda || "").replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim().slice(0, 160);
+      const etapa = etapas.find((e) => e.toLowerCase() === String(j.etapa || "").toLowerCase()) || null;
+      return json({ legenda, etapa }, 200, headers);
     }
 
     return json({ erro: "ação inválida" }, 400, headers);
