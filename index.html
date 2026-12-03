@@ -6,7 +6,7 @@
     <meta name="description" content="Foster Obras — Diário de Obra (RDO) com fotos e assinatura, financeiro, cronograma, medição, equipe, estoque e orçamento. Funciona sem internet.">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#1F2328">
+    <meta name="theme-color" content="#E00000">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Foster Obras">
     <link rel="manifest" href="manifest.json">
@@ -443,22 +443,87 @@
             #printDoc{box-shadow:none;margin:0;padding:0;max-width:none;}
             *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
         }
+
+        /* ====== VISUAL 2026-12 · vermelho Foster + amarelo obra ====== */
+        :root{--obra:#FFC400;--laranja:#FF6A00;--roxo:#7C3AED;--azul:#2563EB;--fundo:#f3f4f7;--grad:linear-gradient(100deg,#E00000 0%,#FF3D00 55%,#FF6A00 100%);}
+        header{background:var(--grad);border-bottom:3px solid var(--obra);box-shadow:0 4px 18px rgba(224,0,0,.35);}
+        .logo-text h1 span{color:var(--obra);}
+        .logo-text p{color:#ffe7c2;}
+        .user-chip{background:rgba(0,0,0,.18);color:#fff;}
+        .btn-sair{color:#fff;border-color:rgba(255,255,255,.55);}
+        .btn-sair:hover{background:var(--grafite);border-color:var(--grafite);}
+        .btn-qr{color:#fff;}
+        .tabs{background:var(--grafite);border-bottom:0;padding:4px 6px;gap:2px;}
+        .tab{color:#b7bcc5;border-radius:8px;border-bottom:0;margin:2px 0;padding:10px 12px;}
+        .tab:hover{color:#fff;background:rgba(255,255,255,.06);}
+        .tab.active{color:var(--grafite);background:var(--obra);box-shadow:0 2px 10px rgba(255,196,0,.35);}
+        .obra-bar{border-bottom:0;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+        .obra-bar select{border-color:var(--obra);border-width:2px;border-radius:8px;}
+        input,select,textarea{border-radius:8px;}
+        input:focus,select:focus,textarea:focus{border-color:var(--laranja);box-shadow:0 0 0 3px rgba(255,106,0,.15);}
+        .btn-primary{background:var(--grad);border-radius:10px;box-shadow:0 6px 16px rgba(224,0,0,.28);transition:transform .1s,box-shadow .2s,filter .2s;}
+        .btn-primary:hover{background:var(--grad);filter:brightness(1.07);box-shadow:0 8px 20px rgba(224,0,0,.35);}
+        .btn-primary:active{transform:translateY(1px);}
+        .btn-dark{border-radius:10px;}
+        .btn-outline{border-radius:10px;}
+        .btn-outline:hover{border-color:var(--laranja);color:var(--vermelho);}
+        .btn-sm{border-radius:7px;}
+        .btn-sm-red{background:var(--grad);}
+        .btn-sm-gray{background:#eef0f4;}
+        .card{border-radius:12px;border:0;box-shadow:0 2px 12px rgba(17,24,39,.06);}
+        .card-title{gap:8px;}
+        .card-title{border-left:4px solid transparent;border-image:linear-gradient(180deg,#E00000,#FF6A00) 1;padding-left:10px;}
+        .section-title{color:var(--grafite);}
+        .section-title::before{content:'';width:14px;height:4px;border-radius:2px;background:var(--obra);}
+        .stat-card{border-radius:12px;border:0;border-top:0;box-shadow:0 2px 12px rgba(17,24,39,.07);position:relative;overflow:hidden;background:#fff;}
+        .stat-card::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:var(--c,var(--vermelho));}
+        .stat-card::after{content:'';position:absolute;right:-18px;top:-18px;width:56px;height:56px;border-radius:50%;background:var(--c,var(--vermelho));opacity:.08;}
+        .stats-row > .stat-card:nth-child(4n+1){--c:#E00000;}
+        .stats-row > .stat-card:nth-child(4n+2){--c:#2563EB;}
+        .stats-row > .stat-card:nth-child(4n+3){--c:#16A34A;}
+        .stats-row > .stat-card:nth-child(4n+4){--c:#7C3AED;}
+        .stats-row > .stat-card .stat-num{color:var(--c,var(--vermelho));}
+        .obra-card{border-radius:12px;border:0;box-shadow:0 2px 12px rgba(17,24,39,.07);}
+        .obra-card::before{width:5px;background:var(--grad);}
+        .obra-card.selecionada{box-shadow:0 0 0 2px var(--obra),0 6px 18px rgba(255,106,0,.18);}
+        .item-card{border-radius:12px;}
+        .badge{border-radius:20px;padding:3px 9px;}
+        .badge-andamento{background:var(--grad);}
+        .alerta-item{border-radius:10px;}
+        .alerta-item.amarelo{background:#fff8db;border-color:var(--obra);}
+        .modal-content,.modal-box{border-radius:16px 16px 0 0;}
+        .login-screen{background:radial-gradient(circle at 20% 10%,#FF6A00 0%,transparent 45%),radial-gradient(circle at 90% 90%,#E00000 0%,transparent 40%),var(--grafite);}
+        .login-box{border-radius:16px;border-top:6px solid var(--obra);box-shadow:0 20px 60px rgba(0,0,0,.35);}
+        .plano-card{border-radius:14px;}
+        .plano-card.destaque{border-color:var(--obra);background:linear-gradient(180deg,#fff8db 0%,#fff 60%);box-shadow:0 8px 24px rgba(255,196,0,.25);}
+        .plano-preco{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;}
+        .plano-preco span{-webkit-text-fill-color:var(--cinza);}
+        .fab,.btn-fab{background:var(--grad)!important;box-shadow:0 8px 22px rgba(224,0,0,.4)!important;}
+        .lp-hero{background:radial-gradient(circle at 15% 0%,rgba(255,106,0,.55) 0%,transparent 50%),radial-gradient(circle at 100% 80%,rgba(224,0,0,.5) 0%,transparent 45%),#1F2328;}
+        .lp-grad{background:linear-gradient(90deg,#FF2A00,#FFC400);-webkit-background-clip:text;background-clip:text;color:transparent;}
+        .lp-selo{display:inline-block;background:rgba(255,196,0,.15);border:1px solid rgba(255,196,0,.6);color:#FFD54A;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:600;margin:4px 0 12px;}
+        .lp-cta{background:var(--grad);box-shadow:0 10px 26px rgba(255,61,0,.45);}
+        #landingRecursos > div{border-radius:12px!important;}
+        header .logo polygon{fill:#1F2328;}
+        #landingScreen{background:radial-gradient(circle at 15% 0%,rgba(255,106,0,.55) 0%,transparent 45%),radial-gradient(circle at 100% 70%,rgba(224,0,0,.45) 0%,transparent 45%),#1F2328!important;}
+        #printView .print-bar{background:var(--grafite);}
     </style>
 </head>
 <body>
 
 <!-- ===== LANDING (antes do login) ===== -->
 <div id="landingScreen" style="display:none;flex-direction:column;min-height:100vh;background:#1F2328;">
-  <div style="background:linear-gradient(135deg,#1F2328,#2a3240);padding:46px 24px 34px;text-align:center;">
+  <div class="lp-hero" style="padding:46px 24px 34px;text-align:center;">
     <svg viewBox="0 0 100 115" xmlns="http://www.w3.org/2000/svg" width="72" height="82" style="margin-bottom:14px;" aria-hidden="true">
       <polygon points="50,4 94,28 94,86 50,110 6,86 6,28" fill="#E00000"/>
       <text x="50" y="48" font-family="Oswald,sans-serif" font-size="22" font-weight="900" fill="white" text-anchor="middle" dominant-baseline="middle">FCS</text>
       <text x="50" y="68" font-family="Oswald,sans-serif" font-size="9" font-weight="700" fill="white" text-anchor="middle" dominant-baseline="middle" letter-spacing="1">OBRAS</text>
       <text x="50" y="85" font-family="Oswald,sans-serif" font-size="7" fill="rgba(255,255,255,0.7)" text-anchor="middle" dominant-baseline="middle">DIGITAL</text>
     </svg>
-    <h1 style="font-family:'Oswald',sans-serif;font-size:32px;color:white;font-weight:700;letter-spacing:1px;margin-bottom:6px;"><span style="color:#E00000;">FOSTER</span> OBRAS</h1>
+    <h1 style="font-family:'Oswald',sans-serif;font-size:34px;color:white;font-weight:700;letter-spacing:1px;margin-bottom:6px;"><span class="lp-grad">FOSTER</span> OBRAS</h1>
+    <div class="lp-selo">🎙️ RDO por voz · 📴 funciona sem internet · 🤖 IA</div>
     <p style="font-size:14px;color:rgba(255,255,255,0.75);margin-bottom:26px;line-height:1.6;">Gestão completa de obras para<br>Engenheiros, Arquitetos e Construtoras</p>
-    <button onclick="irParaLogin(true)" style="background:#E00000;color:white;border:none;border-radius:6px;padding:16px 36px;font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;cursor:pointer;width:100%;max-width:300px;margin-bottom:12px;">COMEÇAR GRÁTIS — 7 DIAS</button><br>
+    <button class="lp-cta" onclick="irParaLogin(true)" style="color:white;border:none;border-radius:12px;padding:16px 36px;font-family:'Oswald',sans-serif;font-size:16px;font-weight:700;letter-spacing:1px;cursor:pointer;width:100%;max-width:300px;margin-bottom:12px;">COMEÇAR GRÁTIS — 7 DIAS</button><br>
     <button onclick="irParaLogin(false)" style="background:transparent;color:#fff;border:2px solid rgba(255,255,255,0.35);border-radius:6px;padding:12px 36px;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;cursor:pointer;width:100%;max-width:300px;margin-bottom:10px;">JÁ TENHO CONTA — ENTRAR</button><br>
     <button onclick="entrarDemo()" style="background:none;color:rgba(255,255,255,0.7);border:none;padding:8px;font-size:13px;cursor:pointer;text-decoration:underline;">👀 Ver demonstração</button>
   </div>
@@ -874,9 +939,9 @@ const ABAS_PAPEL = {
 
 const PLANOS = {
     trial: { nome: 'Teste grátis', limite: 10 },
-    basico: { nome: 'Básico', preco: 49, limite: 3, desc: 'Até 3 obras · Todos os módulos · PDFs com a sua marca' },
-    profissional: { nome: 'Profissional', preco: 99, limite: 10, desc: 'Até 10 obras · Todos os módulos · Suporte por WhatsApp' },
-    empresa: { nome: 'Empresa', preco: 199, limite: null, desc: 'Obras ilimitadas · Todos os módulos · Suporte prioritário' }
+    basico: { nome: 'Essencial', preco: 69, limite: 3, desc: 'Até 3 obras · 2 usuários (você + 1) · Todos os módulos com IA · PDFs com a sua marca' },
+    profissional: { nome: 'Profissional', preco: 149, limite: 10, desc: 'Até 10 obras · 6 usuários (você + 5) · Painel do cliente e compras · Suporte por WhatsApp' },
+    empresa: { nome: 'Empresa', preco: 299, limite: null, desc: 'Obras e usuários ilimitados · Todos os módulos · Suporte prioritário' }
 };
 // Aberto pelo app Android da Play Store: a loja não permite vender assinatura fora do Google Play,
 // então nessa versão a contratação/renovação de plano não aparece — só a situação da conta.
@@ -1429,7 +1494,7 @@ const RECURSOS = [
     ['📴', 'Funciona offline', 'Registre sem sinal no canteiro: sincroniza quando voltar'],
 ];
 function renderLanding() {
-    $('landingRecursos').innerHTML = RECURSOS.map(([i, t, d]) => `<div style="background:#f8f8f8;border-radius:8px;padding:13px;border-left:3px solid #E00000;">
+    $('landingRecursos').innerHTML = RECURSOS.map(([i, t, d]) => `<div style="background:#fff;border-radius:12px;padding:13px;border-left:4px solid ${['#E00000','#FF6A00','#FFC400','#2563EB','#16A34A','#7C3AED'][RECURSOS.findIndex(r => r[1] === t) % 6]};box-shadow:0 2px 10px rgba(17,24,39,.07);">
         <div style="font-size:22px;margin-bottom:4px;">${i}</div><div class="oswald" style="font-size:13px;font-weight:700;">${t}</div>
         <div style="font-size:11px;color:#6b7280;margin-top:3px;line-height:1.45;">${d}</div></div>`).join('');
 }
