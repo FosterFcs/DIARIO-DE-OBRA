@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1F2328">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Painel da obra — Foster Obras</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--grafite:#1F2328;--vermelho:#E00000;--cinza:#5b6270;--borda:#e3e3e3;--fundo:#f2f2f2;--verde:#15803d;--amarelo:#b45309;--azul:#1d4ed8;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fundo);color:var(--grafite);line-height:1.55;font-size:15px;}
+  header{background:var(--grafite);border-bottom:3px solid var(--vermelho);padding:14px 16px;color:#fff;}
+  header .w{max-width:820px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  header b{font-family:Oswald,sans-serif;font-size:19px;letter-spacing:.5px;}
+  header b span{color:var(--vermelho);}
+  header small{color:#aab;font-size:12px;}
+  main{max-width:820px;margin:0 auto;padding:16px 14px 48px;}
+  .card{background:#fff;border:1px solid var(--borda);border-radius:6px;padding:16px;margin-bottom:12px;}
+  .emp{display:flex;gap:12px;align-items:center;margin-bottom:10px;}
+  .emp img{max-height:48px;max-width:110px;object-fit:contain;}
+  .muted{color:var(--cinza);font-size:13px;}
+  h1{font-family:Oswald,sans-serif;font-size:24px;letter-spacing:.3px;line-height:1.2;}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--cinza);margin:4px 0 10px;}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
+  .kpi{background:var(--fundo);border-radius:6px;padding:10px;text-align:center;}
+  .kpi b{display:block;font-family:Oswald,sans-serif;font-size:24px;line-height:1.1;}
+  .kpi span{font-size:11px;color:var(--cinza);text-transform:uppercase;letter-spacing:.4px;}
+  .barra{height:12px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin-top:6px;position:relative;}
+  .barra i{display:block;height:100%;background:var(--vermelho);border-radius:6px;}
+  .barra .prev{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--grafite);}
+  .etapa{padding:9px 0;border-bottom:1px solid var(--borda);}
+  .etapa:last-child{border-bottom:none;}
+  .etapa .topo{display:flex;justify-content:space-between;gap:8px;font-size:14px;}
+  .etapa .barra{height:8px;}
+  .tag{display:inline-block;font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;white-space:nowrap;}
+  .tag.ok{background:#dcfce7;color:#15803d;} .tag.and{background:#dbeafe;color:#1d4ed8;} .tag.atr{background:#fef3c7;color:#92400e;} .tag.nao{background:#f3f4f6;color:#374151;}
+  .rdo{border-left:3px solid var(--vermelho);padding:8px 0 8px 12px;margin-bottom:12px;}
+  .rdo .data{font-weight:700;}
+  .rdo .txt{font-size:14px;white-space:pre-wrap;margin-top:4px;}
+  .rdo .oc{color:var(--amarelo);font-size:13px;margin-top:4px;}
+  .fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;}
+  .fotos figure{margin:0;}
+  .fotos a{display:block;aspect-ratio:4/3;background:#eee;border-radius:4px;overflow:hidden;}
+  .fotos img{width:100%;height:100%;object-fit:cover;display:block;}
+  .fotos figcaption{font-size:11px;color:var(--cinza);line-height:1.3;margin-top:3px;}
+  .abas{display:flex;gap:6px;margin:4px 0 12px;overflow-x:auto;}
+  .abas button{border:1px solid var(--borda);background:#fff;border-radius:18px;padding:7px 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .abas button.on{background:var(--grafite);color:#fff;border-color:var(--grafite);}
+  .aviso{padding:12px 14px;border-radius:6px;font-size:14px;margin-bottom:12px;}
+  .aviso.erro{background:#fef2f2;border:1px solid #fecaca;color:#7f1d1d;}
+  .mais{width:100%;padding:10px;border:1px solid var(--borda);border-radius:6px;background:#fff;font:inherit;font-weight:600;cursor:pointer;}
+  footer{text-align:center;color:var(--cinza);font-size:12px;margin-top:20px;padding-bottom:20px;}
+  .carregando{text-align:center;padding:40px 0;color:var(--cinza);}
+  @media(max-width:520px){.fotos{grid-template-columns:repeat(2,1fr);}.kpi b{font-size:20px;}}
+</style>
+</head>
+<body>
+<header><div class="w"><div><b><span>FOSTER</span> OBRAS</b><br><small>Painel da obra</small></div></div></header>
+<main id="app"><div class="carregando">Carregando a obra…</div></main>
+<footer>Acompanhamento gerado pelo Foster Obras · Foster Tech Soluções</footer>
+<script>
+const SUPABASE_URL = 'https://fvsdlpnvqfvjdxmfgbjx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_VT3XEbInyTr2Eu-AuLnrqw_BOrA2jYy';
+const CLIMAS = { '☀️': 'Sol', '⛅': 'Nublado', '🌧️': 'Chuva', '⛈️': 'Tempestade', '🌫️': 'Neblina' };
+const CONDICOES = { praticavel: 'Praticável', parcial: 'Parcialmente praticável', impraticavel: 'Impraticável (paralisado)' };
+const $ = id => document.getElementById(id);
+const esc = s => s == null ? '' : String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n0 = v => { const n = Number(v); return isFinite(n) ? n : 0; };
+const fmtN = (v, d) => n0(v).toLocaleString('pt-BR', { maximumFractionDigits: d == null ? 1 : d });
+const fmtData = d => { if (!d) return '—'; const [a, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}/${m}/${a}`; };
+const diaSemana = d => { try { return new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' }); } catch (e) { return ''; } };
+const hoje = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+const dias = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
+const numRdo = r => typeof r.numero === 'number' ? 'RDO nº ' + String(r.numero).padStart(3, '0') : (r.numero || 'RDO');
+const token = new URLSearchParams(location.search).get('t') || '';
+let D = null, aba = 'resumo', rdosVisiveis = 10;
+
+function erro(msg) { $('app').innerHTML = `<div class="aviso erro">${msg}</div>`; }
+
+// mesmas regras do app: avanço ponderado pelo custo (ou pela duração) e previsto linear em cada etapa
+function pesos(et) { const custo = et.every(e => n0(e.custo) > 0); return et.map(e => custo ? n0(e.custo) : Math.max(1, dias(e.inicioPrev, e.fimPrev) + 1)); }
+function prevEtapa(e, data) { if (!e.inicioPrev || !e.fimPrev || data < e.inicioPrev) return 0; if (data >= e.fimPrev) return 100; return Math.min(100, (dias(e.inicioPrev, data) + 1) / (dias(e.inicioPrev, e.fimPrev) + 1) * 100); }
+function ponderado(et, f) { const p = pesos(et), t = p.reduce((s, x) => s + x, 0); return t ? et.reduce((s, e, i) => s + f(e) * p[i], 0) / t : 0; }
+function statusEtapa(e) {
+    const a = n0(e.avanco);
+    if (a >= 100) return ['Concluída', 'ok'];
+    if (e.fimPrev && e.fimPrev < hoje) return ['Atrasada', 'atr'];
+    if (a > 0 || e.inicioReal) return [a < prevEtapa(e, hoje) - 10 ? 'Abaixo do previsto' : 'Em andamento', a < prevEtapa(e, hoje) - 10 ? 'atr' : 'and'];
+    return [e.inicioPrev && e.inicioPrev < hoje ? 'Deveria ter começado' : 'Não iniciada', e.inicioPrev && e.inicioPrev < hoje ? 'atr' : 'nao'];
+}
+
+async function iniciar() {
+    if (token === 'demonstracao') return demo();
+    if (!/^[0-9a-f]{36}$/i.test(token)) return erro('Link inválido. Confira se o endereço foi copiado inteiro.');
+    try {
+        const r = await fetch(SUPABASE_URL + '/functions/v1/obra-painel', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify({ t: token }) });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j || j.erro) {
+            const e = j && j.erro;
+            return erro(e === 'link_invalido' ? 'Este link não está mais ativo. Peça o link atualizado a quem enviou.' : e === 'indisponivel' ? 'O painel desta obra está temporariamente indisponível. Fale com o responsável pela obra.' : 'Não foi possível abrir o painel agora. Tente de novo em instantes.');
+        }
+        D = j; montar();
+    } catch (e) { erro('Sem conexão com a internet. Conecte-se e recarregue a página.'); }
+}
+
+function montar() {
+    const o = D.obra || {}, e = D.empresa || {}, et = (D.etapas || []).filter(x => x.inicioPrev && x.fimPrev);
+    const real = et.length ? ponderado(et, x => Math.min(100, n0(x.avanco))) : n0(o.avanco), prev = et.length ? ponderado(et, x => prevEtapa(x, hoje)) : null;
+    const desvio = prev != null ? real - prev : null;
+    const ult = (D.rdos || [])[0];
+    const prazo = o.fim ? dias(hoje, o.fim) : null;
+    document.title = (o.nome || 'Obra') + ' — Painel da obra';
+    let h = `<div class="card">
+        ${e.empresa || e.nome || e.logo ? `<div class="emp">${e.logo ? `<img src="${esc(e.logo)}" alt="">` : ''}<div><b>${esc(e.empresa || e.nome)}</b><div class="muted">${esc([e.tel, e.email].filter(Boolean).join(' · '))}</div></div></div>` : ''}
+        <h1>${esc(o.nome || 'Obra')}</h1>
+        <div class="muted">${esc([o.cliente, o.endereco].filter(Boolean).join(' · '))}</div>
+        <div class="muted">${o.inicio ? 'Início ' + fmtData(o.inicio) : ''}${o.fim ? ' · Término previsto ' + fmtData(o.fim) : ''}${o.rt ? ' · RT: ' + esc(String(o.rt).split(' — ')[0]) : ''}</div>
+        <div class="kpis">
+            <div class="kpi"><b style="color:var(--vermelho)">${fmtN(real, 0)}%</b><span>Avanço da obra</span></div>
+            <div class="kpi"><b style="color:${desvio == null ? 'inherit' : desvio < -0.5 ? 'var(--amarelo)' : 'var(--verde)'}">${desvio == null ? '—' : Math.abs(desvio) < 0.5 ? 'No prazo' : (desvio > 0 ? '+' : '') + fmtN(desvio, 1) + ' p.p.'}</b><span>${desvio == null ? 'Cronograma' : desvio < -0.5 ? 'Atrás do previsto' : desvio > 0.5 ? 'Adiantada' : 'Em relação ao previsto'}</span></div>
+            <div class="kpi"><b>${prazo == null ? '—' : prazo >= 0 ? prazo : 'Vencido'}</b><span>${prazo == null ? 'Prazo' : prazo >= 0 ? 'Dias para o término' : 'Prazo previsto'}</span></div>
+        </div>
+        <div class="barra" title="Realizado × previsto"><i style="width:${Math.min(100, real)}%"></i>${prev != null ? `<span class="prev" style="left:calc(${Math.min(100, prev)}% - 1px)"></span>` : ''}</div>
+        <div class="muted" style="margin-top:4px;font-size:12px;">${prev != null ? `Realizado ${fmtN(real, 1)}% · previsto para hoje ${fmtN(prev, 1)}% (traço preto)` : 'Avanço físico informado pelo responsável técnico'}${ult ? ` · último diário em ${fmtData(ult.data)}` : ''}</div>
+    </div>
+    <div class="abas">${[['resumo', '📋 Diários de obra'], ['cronograma', '📅 Cronograma'], ['fotos', '📸 Fotos']].map(([k, l]) => `<button class="${aba === k ? 'on' : ''}" onclick="aba='${k}';montar()">${l}</button>`).join('')}</div>`;
+    if (aba === 'resumo') h += secRdos();
+    if (aba === 'cronograma') h += secCronograma(et);
+    if (aba === 'fotos') h += secFotos();
+    h += `<p class="muted" style="font-size:12px;text-align:center;">Atualizado em ${new Date(D.gerado_em || Date.now()).toLocaleString('pt-BR')}. As informações são registradas pela equipe da obra.</p>`;
+    $('app').innerHTML = h;
+}
+function secRdos() {
+    const l = D.rdos || [];
+    if (!l.length) return '<div class="card muted">Ainda não há diários de obra registrados.</div>';
+    return `<div class="card"><h2>Diários de obra (${l.length})</h2>${l.slice(0, rdosVisiveis).map(r => {
+        const assin = r.ass_rt && r.ass_cli ? '✅ Assinado pelo RT e pelo cliente' : r.ass_rt ? '✍️ Assinado pelo responsável técnico' : '';
+        return `<div class="rdo"><div class="data">${fmtData(r.data)} <span class="muted" style="font-weight:400;">· ${esc(diaSemana(r.data))} · ${esc(numRdo(r))}</span></div>
+            <div class="muted">${esc([r.clima, r.clima_tarde].filter(Boolean).map(c => c + ' ' + (CLIMAS[c] || '')).join(' / '))}${r.condicao && r.condicao !== 'praticavel' ? ' · ' + esc(CONDICOES[r.condicao] || '') : ''}${r.efetivo ? ' · 👷 ' + esc(r.efetivo) : ''}</div>
+            ${r.atividades ? `<div class="txt">${esc(r.atividades)}</div>` : ''}
+            ${(r.servicos || []).length ? `<div class="muted" style="margin-top:4px;">📅 ${r.servicos.map(x => `${esc(x.nome)} ${fmtN(x.de, 0)}→${fmtN(x.para, 0)}%`).join(' · ')}</div>` : ''}
+            ${r.ocorrencias ? `<div class="oc">⚠️ ${esc(r.ocorrencias)}</div>` : ''}
+            ${(r.fotos || []).length ? `<div class="fotos">${r.fotos.map(f => `<figure><a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="${esc(f.leg || 'Foto do dia')}" loading="lazy"></a>${f.leg ? `<figcaption>${esc(f.leg)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
+            ${assin || r.codigo ? `<div class="muted" style="margin-top:4px;font-size:12px;">${assin}${r.codigo ? ` · código <a href="verificar.html?c=${encodeURIComponent(r.codigo)}" target="_blank" rel="noopener" style="font-family:monospace;">${esc(r.codigo)}</a>` : ''}</div>` : ''}</div>`;
+    }).join('')}${l.length > rdosVisiveis ? `<button class="mais" onclick="rdosVisiveis+=10;montar()">Ver mais diários</button>` : ''}</div>`;
+}
+function secCronograma(et) {
+    if (!et.length) return '<div class="card muted">O cronograma desta obra ainda não foi cadastrado.</div>';
+    return `<div class="card"><h2>Etapas da obra (${et.length})</h2>${et.map(e => { const [st, c] = statusEtapa(e), a = Math.min(100, n0(e.avanco)), p = prevEtapa(e, hoje);
+        return `<div class="etapa"><div class="topo"><b>${esc(e.nome)}</b><span class="tag ${c}">${st}</span></div>
+            <div class="muted" style="font-size:12px;">Previsto ${fmtData(e.inicioPrev)} a ${fmtData(e.fimPrev)}${e.fimReal ? ' · concluída em ' + fmtData(e.fimReal) : ''}</div>
+            <div class="barra"><i style="width:${a}%;${a >= 100 ? 'background:var(--verde)' : ''}"></i>${a < 100 && p > 0 ? `<span class="prev" style="left:calc(${p}% - 1px)"></span>` : ''}</div>
+            <div class="muted" style="font-size:12px;">${fmtN(a, 0)}% executado${a < 100 && p > 0 ? ` · previsto ${fmtN(p, 0)}% até hoje` : ''}</div></div>`; }).join('')}</div>`;
+}
+function secFotos() {
+    const doRdo = (D.rdos || []).flatMap(r => (r.fotos || []).map(f => ({ url: f.url, desc: f.leg || numRdo(r), data: r.data })));
+    const todas = (D.fotos || []).map(f => ({ url: f.url, desc: f.desc, data: f.data, etapa: f.etapa })).concat(doRdo).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    if (!todas.length) return '<div class="card muted">Ainda não há fotos registradas.</div>';
+    return `<div class="card"><h2>Registro fotográfico (${todas.length})</h2><div class="fotos">${todas.map(f => `<figure><a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="${esc(f.desc || '')}" loading="lazy"></a><figcaption>${fmtData(f.data)}${f.etapa ? ' · ' + esc(f.etapa) : ''}${f.desc ? '<br>' + esc(f.desc) : ''}</figcaption></figure>`).join('')}</div></div>`;
+}
+function demo() {
+    const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+    D = { gerado_em: new Date().toISOString(),
+        obra: { nome: 'Residência Jardim das Flores (demonstração)', cliente: 'Cliente Exemplo', endereco: 'Rua Exemplo, 100 — Santana de Parnaíba/SP', inicio: d(-60), fim: d(90), rt: 'Responsável Técnico' },
+        empresa: { empresa: 'Construtora Exemplo', tel: '(11) 90000-0000' },
+        etapas: [{ nome: 'Fundação', inicioPrev: d(-60), fimPrev: d(-35), avanco: 100, fimReal: d(-33), custo: 42000 }, { nome: 'Estrutura', inicioPrev: d(-38), fimPrev: d(5), avanco: 80, inicioReal: d(-36), custo: 85000 },
+            { nome: 'Alvenaria', inicioPrev: d(-10), fimPrev: d(30), avanco: 15, inicioReal: d(-8), custo: 38000 }, { nome: 'Cobertura', inicioPrev: d(25), fimPrev: d(50), avanco: 0, custo: 30000 }, { nome: 'Acabamento', inicioPrev: d(45), fimPrev: d(90), avanco: 0, custo: 70000 }],
+        rdos: [{ numero: 42, data: d(0), clima: '☀️', condicao: 'praticavel', efetivo: '3 pedreiros, 2 serventes', atividades: 'Alvenaria de vedação do pavimento superior (eixos A a C).\nArmação das vigas da cobertura.', servicos: [{ nome: 'Alvenaria', de: 10, para: 15 }], ass_rt: true, fotos: [] },
+            { numero: 41, data: d(-1), clima: '⛅', clima_tarde: '🌧️', condicao: 'parcial', efetivo: '3 pedreiros, 2 serventes', atividades: 'Marcação da primeira fiada da alvenaria.', ocorrencias: 'Chuva a partir das 15h: serviço externo paralisado.', ass_rt: true, ass_cli: true, fotos: [] }],
+        fotos: [] };
+    montar();
+}
+iniciar();
+</script>
+</body>
+</html>

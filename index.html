@@ -204,6 +204,15 @@
         .thumb{position:relative;aspect-ratio:1;border-radius:4px;overflow:hidden;background:#f0f0f0;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:22px;}
         .thumb img{width:100%;height:100%;object-fit:cover;cursor:pointer;}
         .thumb .x{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.65);color:#fff;border:none;border-radius:50%;width:22px;height:22px;cursor:pointer;font-size:12px;}
+        .leg-lista{margin-top:8px;display:flex;flex-direction:column;gap:6px;}
+        .leg-linha{display:flex;gap:6px;align-items:center;}
+        .leg-linha .leg-n{font-size:11px;color:var(--cinza);white-space:nowrap;min-width:46px;}
+        .leg-linha input{flex:1;min-width:0;font-size:12px;padding:7px 8px;}
+        .ci-linha{display:grid;grid-template-columns:1fr 70px 62px 30px;gap:6px;align-items:center;margin-bottom:6px;}
+        .ci-linha input{min-width:0;padding:8px;font-size:13px;}
+        #pdfPronto{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2100;display:flex;align-items:center;justify-content:center;padding:16px;}
+        #pdfPronto[hidden]{display:none;}
+        .pdf-pronto-box{background:#fff;border-radius:8px;padding:18px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4);}
         .thumb .pend{position:absolute;bottom:2px;left:2px;background:rgba(0,0,0,.65);color:#fff;font-size:9px;padding:1px 4px;border-radius:3px;}
         .assin-box{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;}
         .assin{border:1px dashed var(--borda);border-radius:4px;padding:8px;text-align:center;font-size:11px;color:var(--cinza);min-height:70px;}
@@ -355,7 +364,7 @@
         #printView{display:none;position:fixed;inset:0;background:#525659;z-index:2000;overflow:auto;}
         #printView.active{display:block;}
         .print-bar{position:sticky;top:0;background:var(--grafite);padding:10px 14px;display:flex;gap:8px;align-items:center;justify-content:space-between;z-index:2;border-bottom:3px solid var(--vermelho);}
-        .print-bar span{color:#fff;font-family:Oswald,sans-serif;font-size:14px;letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+        .print-bar span{min-width:0;flex:1;color:#fff;font-family:Oswald,sans-serif;font-size:14px;letter-spacing:.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
         #printDoc{background:#fff;max-width:820px;margin:16px auto 40px;padding:28px 30px;box-shadow:0 2px 20px rgba(0,0,0,.4);color:#111;font-size:11px;line-height:1.5;}
         @media(max-width:780px){#printDoc{min-width:760px;margin:0;padding:22px 20px;}}
         .doc-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:3px solid #1F2328;padding-bottom:10px;margin-bottom:12px;}
@@ -430,6 +439,7 @@
             body > #printView{display:block!important;position:static;background:#fff;overflow:visible;}
             #printDoc{min-width:0!important;}
             .print-bar{display:none!important;}
+            #pdfPronto{display:none!important;}
             #printDoc{box-shadow:none;margin:0;padding:0;max-width:none;}
             *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
         }
@@ -556,6 +566,7 @@
         <button class="tab" data-aba="qualidade">✅ Qualidade e SST</button>
         <button class="tab" data-aba="equipe">👷 Equipe</button>
         <button class="tab" data-aba="estoque">🧱 Estoque</button>
+        <button class="tab" data-aba="compras">🛒 Compras</button>
         <button class="tab" data-aba="fotos">📸 Fotos</button>
         <button class="tab" data-aba="orcamento">📝 Orçamento</button>
         <button class="tab" data-aba="relatorio">📄 Relatórios</button>
@@ -576,6 +587,7 @@
     <section id="qualidade" class="tab-content"></section>
     <section id="equipe" class="tab-content"></section>
     <section id="estoque" class="tab-content"></section>
+    <section id="compras" class="tab-content"></section>
     <section id="fotos" class="tab-content"></section>
     <section id="orcamento" class="tab-content"></section>
     <section id="relatorio" class="tab-content"></section>
@@ -653,7 +665,8 @@
             <input type="file" id="rdoFotoCam" accept="image/*" capture="environment" hidden onchange="rdoAddFotos(this)">
             <input type="file" id="rdoFotoGal" accept="image/*" multiple hidden onchange="rdoAddFotos(this)">
             <div class="thumbs" id="rdoThumbs"></div>
-            <div class="hint">As fotos recebem data, hora, obra e localização gravadas na imagem.</div>
+            <div id="rdoLegendas"></div>
+            <div class="hint">As fotos recebem data, hora, obra e localização gravadas na imagem. 🤖 A IA sugere a legenda de cada foto; confira e ajuste se precisar.</div>
         </div>
         <div class="modal-acoes">
             <button class="btn-primary" id="btnSalvarRdo" onclick="salvarRdo()">SALVAR REGISTRO</button>
@@ -687,11 +700,13 @@
     <div class="print-bar">
         <span id="printTitulo">Documento</span>
         <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button class="btn-sm btn-sm-dark" id="btnPdfWpp" onclick="enviarPdfDoc()" title="Gerar o PDF e enviar no WhatsApp">📲 WHATSAPP</button>
             <button class="btn-sm btn-sm-red" onclick="imprimirDoc()">🖨️ IMPRIMIR / PDF</button>
             <button class="btn-sm btn-sm-gray" onclick="fecharDoc()">✕ FECHAR</button>
         </div>
     </div>
     <div id="printDoc"></div>
+    <div id="pdfPronto" hidden></div>
 </div>
 
 <!-- ===== RODAPÉ ===== -->
@@ -828,7 +843,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && PILHA.leng
 const SUPABASE_URL = 'https://fvsdlpnvqfvjdxmfgbjx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VT3XEbInyTr2Eu-AuLnrqw_BOrA2jYy';
 const BUCKET_FOTOS = 'obra-fotos';
-const TABELAS = ['obras', 'rdos', 'despesas', 'etapas', 'funcionarios', 'presencas', 'materiais', 'movimentos', 'fotos', 'orcamentos', 'medicoes', 'perfil', 'checklists', 'modelos_check', 'dds', 'seguranca'];
+const TABELAS = ['obras', 'rdos', 'despesas', 'etapas', 'funcionarios', 'presencas', 'materiais', 'movimentos', 'fotos', 'orcamentos', 'medicoes', 'perfil', 'checklists', 'modelos_check', 'dds', 'seguranca', 'compras'];
 let sb = null, user = null, conta = null, sessaoOffline = false;
 let CACHE = {}, FILA = [], modoDemo = false, sincronizando = false, bloqueioServidor = false;
 let obras = [], obraAtual = '', abaAtual = 'painel';
@@ -842,7 +857,7 @@ const NOME_PAPEL = { dono: 'Titular da conta', engenheiro: 'Engenheiro(a)', enca
 // mesmas regras do servidor (obra_permite) — aqui só para esconder o que o papel não pode fazer
 const PERMISSOES = {
     engenheiro: { ler: null, gravar: t => t !== 'perfil', apagar: t => !['obras', 'perfil'].includes(t) },
-    encarregado: { ler: ['obras', 'rdos', 'etapas', 'funcionarios', 'presencas', 'materiais', 'movimentos', 'fotos', 'perfil', 'checklists', 'modelos_check', 'dds', 'seguranca'], gravar: ['rdos', 'presencas', 'fotos', 'movimentos', 'checklists', 'dds', 'seguranca'], apagar: ['presencas', 'fotos', 'movimentos'] },
+    encarregado: { ler: ['obras', 'rdos', 'etapas', 'funcionarios', 'presencas', 'materiais', 'movimentos', 'fotos', 'perfil', 'checklists', 'modelos_check', 'dds', 'seguranca', 'compras'], gravar: ['rdos', 'presencas', 'fotos', 'movimentos', 'checklists', 'dds', 'seguranca', 'compras'], apagar: ['presencas', 'fotos', 'movimentos'] },
     cliente: { ler: ['obras', 'rdos', 'etapas', 'fotos', 'medicoes', 'perfil', 'checklists'], gravar: [], apagar: [] }
 };
 function pode(tabela, acao) {
@@ -853,7 +868,7 @@ function pode(tabela, acao) {
 const podeAssinarRT = () => ['dono', 'engenheiro'].includes(papelAtual());
 // abas que cada papel enxerga
 const ABAS_PAPEL = {
-    encarregado: ['painel', 'rdo', 'cronograma', 'qualidade', 'equipe', 'estoque', 'fotos', 'conta'],
+    encarregado: ['painel', 'rdo', 'cronograma', 'qualidade', 'equipe', 'estoque', 'compras', 'fotos', 'conta'],
     cliente: ['painel', 'rdo', 'cronograma', 'medicao', 'qualidade', 'fotos', 'conta']
 };
 
@@ -1380,6 +1395,7 @@ function abrirDoc(titulo, html) {
 }
 function fecharDoc(viaPop) {
     if (!$('printView').classList.contains('active')) return;
+    fecharPdfPronto();
     $('printView').classList.remove('active'); document.title = _tituloOriginal;
     const i = PILHA.lastIndexOf('printView'); if (i >= 0) PILHA.splice(i, 1);
     if (!viaPop && history.state && history.state.m) { ignorarPop++; history.back(); }
@@ -1406,7 +1422,10 @@ const RECURSOS = [
     ['📝', 'Orçamento', 'Itens com código SINAPI, BDI e proposta em PDF com sua marca'],
     ['👷', 'Equipe e Ponto', 'Chamada do dia, folha de diaristas e controle de EPI'],
     ['🧱', 'Estoque', 'Baixa automática pelo RDO e alerta de estoque mínimo'],
-    ['📸', 'Fotos com GPS', 'Data, hora e localização gravadas em cada foto'],
+    ['📸', 'Fotos com GPS e legenda por IA', 'Data, hora e localização gravadas em cada foto, e a IA sugere a legenda'],
+    ['🛒', 'Compras', 'Pedido no canteiro, cotação com 3 fornecedores, aprovação e entrada automática no estoque'],
+    ['👁️', 'Painel do cliente', 'Link para o dono da obra acompanhar avanço, RDOs e fotos, sem login'],
+    ['📲', 'PDF no WhatsApp', 'RDO, relatórios e propostas em PDF enviados com um toque'],
     ['📴', 'Funciona offline', 'Registre sem sinal no canteiro: sincroniza quando voltar'],
 ];
 function renderLanding() {
@@ -1767,7 +1786,7 @@ function registrarSW() {
 }
 
 // ===== NAVEGAÇÃO =====
-const ABAS_OBRA = ['rdo', 'financeiro', 'cronograma', 'medicao', 'qualidade', 'equipe', 'estoque', 'fotos', 'orcamento', 'relatorio'];
+const ABAS_OBRA = ['rdo', 'financeiro', 'cronograma', 'medicao', 'qualidade', 'equipe', 'estoque', 'compras', 'fotos', 'orcamento', 'relatorio'];
 const RENDER = {};
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) irAba(b.dataset.aba); });
 function irAba(aba) {
@@ -1931,7 +1950,7 @@ function renderListaObras() {
             <div style="display:flex;gap:6px;margin-top:6px;">
                 <button class="btn-sm btn-sm-gray" style="flex:1;" onclick="verObra(${jsArg(o.id)})">🔍 Resumo</button>
                 <button class="btn-sm btn-sm-gray" style="flex:1;" onclick="editarObra(${jsArg(o.id)})">✏️ Editar</button>
-            </div></div>`;
+            </div>${podeAssinarRT() && !modoServicos() ? `<button class="btn-sm btn-sm-dark" style="width:100%;margin-top:6px;" onclick="painelCliente(${jsArg(o.id)})">👁️ PAINEL DO CLIENTE (link para o dono da obra)</button>` : ''}</div>`;
     }).join('');
 }
 
@@ -2110,6 +2129,7 @@ RENDER.rdo = el => {
             ${fotos.length ? `<div class="thumbs">${fotos.slice(0, 6).map(f => `<div class="thumb">${imgFoto(f.path, '', `onclick="verFotoPath(${jsArg(f.path)})"`)}</div>`).join('')}${fotos.length > 6 ? `<div class="thumb small">+${fotos.length - 6}</div>` : ''}</div>` : ''}
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;border-top:1px solid var(--borda);padding-top:8px;">
                 <button class="btn-sm btn-sm-dark" onclick="pdfRdo(${jsArg(r.id)})">📄 PDF</button>
+                <button class="btn-sm btn-sm-green" onclick="pdfRdoWpp(${jsArg(r.id)})" title="Gera o PDF e abre para enviar no WhatsApp">📲 PDF no WhatsApp</button>
                 ${botoesRdo(r)}
             </div></div>`;
     }).join('');
@@ -2125,7 +2145,7 @@ function botoesRdo(r) {
         if (!r.ass_cli) b.push(`<button class="btn-sm btn-sm-gray" onclick="assinarRdo(${id},'cli')">✍️ Cliente/fiscal</button>`);
         if (!r.ass_cli) b.push(`<button class="btn-sm btn-sm-gray" onclick="linkRdo(${id})" title="Enviar para o cliente aprovar pelo celular">🔗 Link p/ aprovar</button>`);
     }
-    b.push(`<button class="btn-sm btn-sm-gray" onclick="wppRdo(${id})">📲</button>`);
+    b.push(`<button class="btn-sm btn-sm-gray" onclick="wppRdo(${id})" title="Resumo em texto no WhatsApp">💬 Texto</button>`);
     if (pode('rdos')) {
         if (!r.ass_rt || podeAssinarRT()) b.push(`<button class="btn-sm btn-sm-gray" onclick="abrirRdo(${id})">${assinado(r) ? '🔓 Reabrir' : '✏️ Editar'}</button>`);
         if (assinado(r) && podeAssinarRT()) b.push(`<button class="btn-sm btn-sm-gray" onclick="cancelarRdo(${id})" title="RDO assinado não pode ser excluído">🚫 Cancelar</button>`);
@@ -2156,7 +2176,7 @@ async function linkRdo(id) {
         try {
             const { data } = await sb.storage.from(BUCKET_FOTOS).createSignedUrls(paths, 30 * 86400);
             const porPath = Object.fromEntries((data || []).filter(d => d.signedUrl).map(d => [d.path, d.signedUrl]));
-            fotos = (r.fotos || []).filter(f => porPath[f.path]).map(f => ({ url: porPath[f.path], lat: f.lat || null, lng: f.lng || null }));
+            fotos = (r.fotos || []).filter(f => porPath[f.path]).map(f => ({ url: porPath[f.path], lat: f.lat || null, lng: f.lng || null, leg: f.leg || null }));
         } catch (e) {}
     }
     const { data, error } = await sb.rpc('obra_link_criar', { p_dono: donoId(), p_registro: id, p_fotos: fotos, p_dias: 30 });
@@ -2445,6 +2465,162 @@ async function interpretarDitado(texto) {
     renderRdoEstrutura();
     vozStatus(`✅ Campos preenchidos. <b>Revise antes de salvar.</b><details style="margin-top:6px;"><summary class="small">Ver o que foi entendido</summary><div class="small muted" style="margin-top:4px;white-space:pre-wrap;">${esc(texto)}</div></details>`);
 }
+// ===== IA: legenda automática das fotos (ação "legenda" da função obra-ia, modelo de visão) =====
+const iaFotoDisponivel = () => !modoDemo && !!sb && navigator.onLine && !sessaoOffline && estadoConta().ativo;
+const LEG_BLOBS = new WeakMap(), LEG_PEND = new Set();
+function comPrazo(p, ms) { return Promise.race([p, new Promise((_, f) => setTimeout(() => f(new Error('A IA demorou para responder.')), ms))]); }
+async function fotoParaDataURL(fonte, max) {
+    const img = await carregarImagem(fonte);
+    max = max || 800;
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.72);
+}
+async function blobDaFoto(path) {
+    await linksDasFotos([path]);
+    const u = URLS_FOTOS[path]; if (!u) throw new Error('foto ainda não disponível');
+    const r = await fetch(u); if (!r.ok) throw new Error('não foi possível abrir a foto');
+    return r.blob();
+}
+async function legendaIA(fonte) {
+    const o = obraAtualObj();
+    const etapas = dbObra('etapas').map(e => e.nome).filter(Boolean).slice(0, 40);
+    const imagem = await fotoParaDataURL(fonte);
+    const j = await chamarIA('legenda', { imagem, obra: o ? o.nome : '', etapas });
+    return { legenda: String(j.legenda || '').trim(), etapa: j.etapa || null };
+}
+// RDO: uma legenda por foto (vai para o PDF, o link de aprovação, o painel do cliente e a aba Fotos)
+function renderRdoLegendas() {
+    const el = $('rdoLegendas'); if (!el || !rdoEdit) return;
+    if (!rdoEdit.fotos.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="leg-lista">${rdoEdit.fotos.map((f, i) => `<div class="leg-linha"><span class="leg-n">Foto ${i + 1}</span>
+        <input type="text" id="leg_${esc(f.id)}" maxlength="160" placeholder="${LEG_PEND.has(f.id) ? '🤖 A IA está descrevendo a foto…' : 'Legenda da foto'}" value="${esc(f.leg || '')}" oninput="rdoEdit.fotos[${i}].leg=this.value">
+        <button type="button" class="btn-icon" title="Sugerir legenda com IA" aria-label="Sugerir legenda com IA" onclick="rdoLegendaIA(${i})">${LEG_PEND.has(f.id) ? '⏳' : '🤖'}</button></div>`).join('')}</div>`;
+}
+async function rdoLegendaIA(i, auto) {
+    const f = rdoEdit && rdoEdit.fotos[i]; if (!f || LEG_PEND.has(f.id)) return;
+    if (!iaFotoDisponivel()) { if (!auto) alert(modoDemo ? 'Na demonstração a IA não está disponível. Crie sua conta para testar.' : 'Conecte-se à internet (e com o plano ativo) para usar a IA.'); return; }
+    LEG_PEND.add(f.id); renderRdoLegendas();
+    try {
+        const blob = LEG_BLOBS.get(f) || await blobDaFoto(f.path);
+        const r = await comPrazo(legendaIA(blob), 30000);
+        const inp = $('leg_' + f.id);
+        if (r.legenda && rdoEdit && rdoEdit.fotos.includes(f) && (!auto || !(inp ? inp.value : f.leg))) f.leg = r.legenda;
+    } catch (e) { if (!auto) alert('Não foi possível sugerir a legenda: ' + (e.message || e)); }
+    LEG_PEND.delete(f.id);
+    if (rdoEdit) renderRdoLegendas();
+}
+async function rdoLegendarNovas(itens) {
+    if (!iaFotoDisponivel()) return;
+    for (const f of itens) { if (!rdoEdit) return; const i = rdoEdit.fotos.indexOf(f); if (i >= 0 && !f.leg) await rdoLegendaIA(i, true); }
+}
+// aba Fotos: sugere a legenda de uma foto já salva
+async function fotoLegendaIA(id) {
+    const f = dbUm('fotos', id); if (!f) return;
+    if (!iaFotoDisponivel()) { alert(modoDemo ? 'Na demonstração a IA não está disponível. Crie sua conta para testar.' : 'Conecte-se à internet (e com o plano ativo) para usar a IA.'); return; }
+    mostrarToast('🤖 A IA está descrevendo a foto…', 8000);
+    try {
+        const r = await comPrazo(legendaIA(await blobDaFoto(f.path)), 30000);
+        if (!r.legenda) { alert('A IA não conseguiu descrever esta foto.'); return; }
+        if (!confirm(`Legenda sugerida:\n\n${r.legenda}${r.etapa && r.etapa !== f.etapa ? `\nEtapa: ${r.etapa}` : ''}\n\nUsar esta legenda?`)) return;
+        f.desc = r.legenda; if (r.etapa) f.etapa = r.etapa;
+        if (dbSave('fotos', f)) { fecharModal('modalDetalhe'); renderAba(); mostrarToast('✅ Legenda atualizada.'); }
+    } catch (e) { alert('Não foi possível sugerir a legenda: ' + (e.message || e)); }
+}
+
+// ===== PDF de verdade para mandar no WhatsApp (html2pdf, carregado só quando usado) =====
+const URL_HTML2PDF = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js';
+let _pdfPronto = null;
+async function gerarPdfDoc() {
+    await carregarScript(URL_HTML2PDF);
+    if (typeof html2pdf !== 'function') throw new Error('gerador de PDF indisponível');
+    const el = $('printDoc');
+    const imgs = [...el.querySelectorAll('img')].filter(i => !i.complete);
+    if (imgs.length) await Promise.race([Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; }))), new Promise(r => setTimeout(r, 8000))]);
+    const nome = (($('printTitulo').textContent || 'documento').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 110) || 'documento') + '.pdf';
+    // cópia fora da tela com a largura útil da folha A4 (~730 px): o PDF sai igual no celular e no computador
+    const LARG = 730, copia = document.createElement('div');
+    copia.style.cssText = `width:${LARG}px;background:#fff;color:#111;font-size:11px;line-height:1.5;font-family:Inter,Arial,sans-serif;`;
+    copia.innerHTML = el.innerHTML; // fora do documento: o html2pdf monta a própria camada para fotografar
+    try {
+        const blob = await html2pdf().set({
+            margin: [8, 8, 10, 8], filename: nome, image: { type: 'jpeg', quality: 0.88 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', width: LARG, windowWidth: LARG, scrollX: 0, scrollY: 0, logging: false },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'], avoid: ['.doc-box', 'figure', 'tr', '.doc-aprov', '.doc-assin', '.doc-cab'] }
+        }).from(copia).outputPdf('blob');
+        return new File([blob], nome, { type: 'application/pdf' });
+    } finally { copia.remove(); }
+}
+async function enviarPdfDoc() {
+    const btn = $('btnPdfWpp'); if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = '⏳ Gerando…';
+    try { _pdfPronto = await gerarPdfDoc(); }
+    catch (e) { alert('Não foi possível gerar o PDF aqui (' + (e.message || e) + ').\nUse o botão 🖨️ IMPRIMIR / PDF e escolha "Salvar como PDF".'); return; }
+    finally { btn.disabled = false; btn.textContent = '📲 WHATSAPP'; }
+    const f = _pdfPronto, kb = Math.max(1, Math.round(f.size / 1024));
+    const compartilha = !!(navigator.canShare && navigator.canShare({ files: [f] }));
+    const box = $('pdfPronto');
+    box.innerHTML = `<div class="pdf-pronto-box"><div style="font-weight:700;margin-bottom:4px;">✅ PDF pronto</div><div class="small muted" style="margin-bottom:10px;word-break:break-all;">${esc(f.name)} · ${kb >= 1024 ? fmtN(kb / 1024, 1) + ' MB' : kb + ' KB'}</div>
+        ${compartilha ? `<button class="btn-primary" style="width:100%;" onclick="compartilharPdf()">📲 ENVIAR (escolha o WhatsApp)</button>
+            <button class="btn-outline" style="width:100%;margin-top:6px;" onclick="baixarPdf()">⬇️ Baixar o PDF</button>`
+        : `<button class="btn-primary" style="width:100%;" onclick="baixarPdf();window.open('https://web.whatsapp.com/','_blank')">⬇️ BAIXAR E ABRIR O WHATSAPP</button>
+            <div class="hint" style="margin-top:6px;">No computador: o PDF vai para a pasta Downloads. No WhatsApp, abra a conversa e arraste o arquivo (ou use o clipe 📎).</div>`}
+        <button class="btn-outline" style="width:100%;margin-top:6px;" onclick="fecharPdfPronto()">Fechar</button></div>`;
+    box.hidden = false;
+}
+async function compartilharPdf() {
+    const f = _pdfPronto; if (!f) return;
+    try { await navigator.share({ files: [f], title: f.name.replace(/\.pdf$/, '') }); fecharPdfPronto(); }
+    catch (e) { if (e && e.name !== 'AbortError') { baixarPdf(); mostrarToast('O compartilhamento não abriu: o PDF foi baixado.', 4000); } }
+}
+function baixarPdf() {
+    const f = _pdfPronto; if (!f) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+}
+function fecharPdfPronto() { const b = $('pdfPronto'); if (b) { b.hidden = true; b.innerHTML = ''; } }
+async function pdfRdoWpp(id) { await pdfRdo(id); enviarPdfDoc(); }
+
+// ===== PAINEL DO CLIENTE: link só de leitura da obra (painel.html?t=...) =====
+const URL_PAINEL = t => location.origin + location.pathname.replace(/[^/]*$/, '') + 'painel.html?t=' + t;
+function painelCliente(obraId) {
+    if (obraId && obraId !== obraAtual) selecionarObra(obraId);
+    const o = obraAtualObj(); if (!o) return;
+    $('detalheContent').innerHTML = `<div class="modal-title">👁️ Painel do cliente — ${esc(o.nome)}</div>
+        <p class="small muted" style="margin-bottom:10px;">Um link para o dono da obra acompanhar pelo celular, <b>sem login e sem instalar nada</b>: avanço físico, cronograma, os RDOs do dia a dia e as fotos. Ele vê só o que você já registrou, e <b>o financeiro não aparece</b>. O painel se atualiza sozinho a cada RDO.</p>
+        <div id="pcLink"><button class="btn-primary" style="width:100%;" onclick="gerarPainelCliente()">🔗 MOSTRAR O LINK DO PAINEL</button></div>`;
+    abrirModal('modalDetalhe');
+}
+async function gerarPainelCliente(novo, desligar) {
+    try { await carregarScript('qrcode.min.js'); } catch (e) {}
+    if (modoDemo) { mostrarLinkPainel(URL_PAINEL('demonstracao'), null); return; }
+    if (!podeAssinarRT()) { alert('Só o titular ou um engenheiro da equipe gera o painel do cliente.'); return; }
+    if (!sb || !navigator.onLine || sessaoOffline) { alert('Conecte-se à internet para gerar o link.'); return; }
+    $('pcLink').innerHTML = '<div class="small muted">Gerando o link…</div>';
+    await sincronizar();
+    const { data, error } = await sb.rpc('obra_painel_link', { p_dono: donoId(), p_obra: obraAtual, p_novo: !!novo, p_revogar: !!desligar });
+    if (error) {
+        const m = error.message || String(error);
+        $('pcLink').innerHTML = `<div class="alert alert-warn">${/obra_painel_link|schema cache|function/i.test(m) ? 'O painel do cliente ainda está sendo ativado no servidor. Tente de novo mais tarde.' : /plano_inativo/.test(m) ? 'O painel do cliente faz parte do plano: o teste ou o plano da conta está inativo.' : 'Não foi possível gerar o link: ' + esc(m)}</div>`;
+        return;
+    }
+    if (desligar) { $('pcLink').innerHTML = '<div class="alert alert-ok">✅ Painel desligado. O link antigo não abre mais.</div><button class="btn-primary" style="width:100%;margin-top:8px;" onclick="gerarPainelCliente()">🔗 Gerar um link novo</button>'; return; }
+    mostrarLinkPainel(URL_PAINEL(data.token), data);
+}
+function mostrarLinkPainel(url, info) {
+    const o = obraAtualObj(), p = perfilAtual();
+    const texto = `Olá${o.cliente ? ', ' + o.cliente.split(' ')[0] : ''}! Este é o painel da sua obra *${o.nome}*. Por ele você acompanha o andamento, o cronograma, os diários de obra e as fotos, direto no celular:\n${url}\n\n${p.empresa || p.nome || ''}`;
+    let qr = ''; try { const q = qrcode(0, 'M'); q.addData(url); q.make(); qr = `<img src="${q.createDataURL(4, 2)}" alt="QR Code do painel" style="display:block;margin:4px auto 8px;">`; } catch (e) {}
+    $('pcLink').innerHTML = `${qr}<div class="pix-code" style="word-break:break-all;">${esc(url)}</div>
+        <div class="btn-row" style="margin-top:8px;"><button class="btn-primary" onclick="window.open('https://wa.me/?text='+encodeURIComponent(${esc(JSON.stringify(texto))}),'_blank')">📲 ENVIAR NO WHATSAPP</button>
+        <button class="btn-outline" onclick="window.open(${esc(JSON.stringify(url))},'_blank')">👁️ Ver como o cliente</button></div>
+        <button class="btn-outline" style="width:100%;margin-top:6px;" onclick="copiarTexto(${esc(JSON.stringify(url))},'Link copiado!')">📋 Copiar link</button>
+        ${info ? `<div class="small muted" style="margin-top:8px;">👀 Aberto ${info.acessos || 0} vez(es)${info.ultimo_acesso ? ' · último acesso ' + fmtDataHora(info.ultimo_acesso) : ''}</div>` : ''}
+        <div class="hint">Se o link for parar em mãos erradas, <a href="#" onclick="if(confirm('Gerar um link novo? O link atual deixa de funcionar.'))gerarPainelCliente(true);return false;">gere um novo</a> ou <a href="#" onclick="if(confirm('Desligar o painel desta obra? O link deixa de funcionar.'))gerarPainelCliente(false,true);return false;">desligue o painel</a>.</div>`;
+}
+
 // resumo da semana para o RT/cliente
 async function resumoSemanalIA() {
     const o = obraAtualObj(), fim = hojeISO(), ini = addDias(fim, -6);
@@ -2496,22 +2672,24 @@ async function rdoAddFotos(input) {
     const files = [...(input.files || [])]; input.value = '';
     if (!files.length || !rdoEdit) return;
     if (rdoEdit.fotos.length + files.length > 12) { alert('Máximo de 12 fotos por RDO. Use a aba Fotos para o registro completo.'); return; }
-    const o = obraAtualObj(), gps = await obterLocal();
+    const o = obraAtualObj(), gps = await obterLocal(), novasAgora = [];
     $('btnSalvarRdo').disabled = true;
     for (const f of files) {
         try {
             mostrarToast('Processando foto…', 1500);
             const blob = await processarFoto(f, { obra: o.nome, gps, texto: 'RDO ' + fmtDate($('rdoData').value) });
             const id = dbId(), path = await guardarFoto(blob, id), item = { id, path, lat: gps && gps.lat, lng: gps && gps.lng };
-            rdoEdit.fotos.push(item); rdoEdit.novas.push(item);
+            rdoEdit.fotos.push(item); rdoEdit.novas.push(item); LEG_BLOBS.set(item, blob); novasAgora.push(item);
         } catch (e) { alert('Não foi possível usar a foto: ' + (e.message || e)); }
     }
     $('btnSalvarRdo').disabled = false;
     renderRdoThumbs();
+    rdoLegendarNovas(novasAgora);
 }
 function renderRdoThumbs() {
     $('rdoThumbs').innerHTML = rdoEdit.fotos.map((f, i) => `<div class="thumb">${imgFoto(f.path)}<button type="button" class="x" onclick="rdoRemFoto(${i})" aria-label="Remover foto">✕</button>${FOTOS_PEND.has(f.path) ? '<span class="pend">⏳</span>' : ''}</div>`).join('');
     linksDasFotos(rdoEdit.fotos.map(f => f.path)).then(() => { if (rdoEdit && $('rdoThumbs').querySelector('.foto-thumb')) $('rdoThumbs').innerHTML = rdoEdit.fotos.map((f, i) => `<div class="thumb">${imgFoto(f.path)}<button type="button" class="x" onclick="rdoRemFoto(${i})">✕</button></div>`).join(''); });
+    renderRdoLegendas();
 }
 function rdoRemFoto(i) {
     const f = rdoEdit.fotos[i]; if (!f) return;
@@ -2646,7 +2824,7 @@ function htmlRdo(r, o, comCab, selo) {
             <div><b>Temp. / horas</b>${r.temp != null && r.temp !== '' ? esc(r.temp) + '°C' : '—'} · ${esc(r.horas || 8)}h</div></div>
             <div style="margin-top:8px;">${bloco('Efetivo no canteiro', r.efetivo)}${bloco('Atividades executadas', r.atividades)}${bloco('Materiais', r.materiais)}${(r.equip_lista || []).length ? '' : bloco('Equipamentos', r.equipamentos)}${r.ocorrencias ? `<div style="margin-bottom:6px;color:#92400e;"><b>Ocorrências / paralisações:</b><br>${nl2br(r.ocorrencias)}</div>` : ''}${bloco('Visitas / comunicações', r.visitas)}${estr}
             ${r.avanco != null ? `<div><b>Avanço físico acumulado da obra:</b> ${fmtN(r.avanco, 1)}%${r.prev_fisico != null ? ` · previsto para a data: ${fmtN(r.prev_fisico, 1)}% — <span style="color:${r.avanco < r.prev_fisico - 0.5 ? '#b91c1c' : '#15803d'};">${desvioTxt(r.avanco, r.prev_fisico, true)}</span>` : ''}</div>` : ''}</div></div>` + htmlSstRdo(r.sst) +
-        (fotos.length ? `<div class="doc-fotos">${fotos.map((f, i) => `<figure>${URLS_FOTOS[f.path] ? `<img src="${esc(URLS_FOTOS[f.path])}" alt="">` : '<div style="aspect-ratio:4/3;background:#eee;"></div>'}<figcaption>Foto ${i + 1}${f.lat ? ' · GPS ' + f.lat.toFixed(5) + ', ' + f.lng.toFixed(5) : ''}</figcaption></figure>`).join('')}</div>` : '') +
+        (fotos.length ? `<div class="doc-fotos">${fotos.map((f, i) => `<figure>${URLS_FOTOS[f.path] ? `<img src="${esc(URLS_FOTOS[f.path])}" alt="">` : '<div style="aspect-ratio:4/3;background:#eee;"></div>'}<figcaption>Foto ${i + 1}${f.leg ? ' — ' + esc(f.leg) : ''}${f.lat ? ' · GPS ' + f.lat.toFixed(5) + ', ' + f.lng.toFixed(5) : ''}</figcaption></figure>`).join('')}</div>` : '') +
         aprov + docAssinaturas([
             Object.assign({ papel: 'Responsável técnico', nome: (o.rt || '').split(' — ')[0] }, r.ass_rt || {}),
             Object.assign({ papel: papelFiscal(o), nome: nomeFiscal(o) }, r.ass_cli || {}, r.ass_cli && r.ass_cli.via === 'link' ? { papel: papelFiscal(o) + ' · assinado pelo link' } : {})
@@ -2877,7 +3055,7 @@ RENDER.cronograma = el => {
         h += `<div class="alert ${desvio < -5 ? 'alert-amarelo' : 'alert-ok'}">Previsto para hoje: <strong>${fmtN(prev, 1)}%</strong> · Realizado: <strong>${fmtN(av, 1)}%</strong> · ${desvio < -0.5 ? `atrasado <strong>${fmtN(-desvio, 1)} p.p.</strong>` : desvio > 0.5 ? `adiantado <strong>${fmtN(desvio, 1)} p.p.</strong>` : 'no prazo'}
             <div class="small" style="margin-top:2px;opacity:.8;">Avanço ponderado ${etapas.every(e => n0(e.custo) > 0) ? 'pelo custo previsto' : 'pela duração'} de cada etapa.</div></div>`;
     }
-    h += `<div class="btn-row" style="margin-bottom:12px;"><button class="btn-primary" style="flex:2" onclick="editarEtapa()">+ NOVA ETAPA</button>${!etapas.length ? `<button class="btn-dark" onclick="cronogramaPadrao()">⚡ Cronograma padrão</button>` : ''}</div>`;
+    h += `<div class="btn-row" style="margin-bottom:12px;"><button class="btn-primary" style="flex:2" onclick="editarEtapa()">+ NOVA ETAPA</button>${!etapas.length ? `<button class="btn-dark" onclick="cronogramaPadrao()">⚡ Cronograma padrão</button>` : ''}${!etapas.length && dbObra('orcamentos').some(x => (x.itens || []).length) ? `<button class="btn-dark" onclick="irAba('orcamento');setTimeout(orcParaCronograma,200)">📝 Pelo orçamento</button>` : ''}</div>`;
     if (!etapas.length) { el.innerHTML = h + `<div class="empty"><div class="icon">📅</div><h3>Nenhuma etapa cadastrada</h3><p>Cadastre as etapas com datas previstas, ou use o cronograma padrão${o.inicio && o.fim ? '' : ' (informe início e término na obra)'} e ajuste depois.</p></div>`; return; }
     h += `<div class="section-title">Gráfico de Gantt</div>` + ganttHtml(etapas, st, hoje);
     h += `<div class="section-title">Curva S — previsto × realizado</div><div class="card curva">${curvaSSvg(etapas, o)}</div>`;
@@ -3031,8 +3209,9 @@ RENDER.orcamento = el => {
         <div class="btn-row" style="margin-top:8px;">${ro ? '' : `<button class="btn-dark" onclick="addItemOrc()">+ ITEM</button><button class="btn-outline" onclick="addGrupoOrc()">+ Grupo / etapa</button><button class="btn-outline" onclick="colarOrc()">📋 Colar do Excel</button>`}</div>
         <div class="totais" id="totaisOrc"></div>
         <div class="btn-row" style="margin-top:12px;"><button class="btn-primary" style="flex:2" onclick="pdfOrcamento()">📄 PROPOSTA EM PDF</button><button class="btn-dark btn-wpp" onclick="wppOrcamento()">📲 WhatsApp</button></div>
+        <div class="btn-row" style="margin-top:8px;"><button class="btn-dark" style="flex:2" onclick="orcParaCronograma()">📅 GERAR CRONOGRAMA E CUSTO POR ETAPA</button></div>
         <div class="btn-row" style="margin-top:8px;"><button class="btn-outline" onclick="orcParaObra()">💾 Usar total como valor da obra</button><button class="btn-outline" onclick="csvOrcamento()">⬇️ Planilha</button></div>
-        <div class="hint" style="margin-top:8px;">Os itens do orçamento são a base do boletim de medição. Use o código SINAPI/SICRO ou próprio em cada serviço.</div>`;
+        <div class="hint" style="margin-top:8px;">Os itens do orçamento são a base do boletim de medição. Use o código SINAPI/SICRO ou próprio em cada serviço. Cada <b>grupo / etapa</b> vira uma etapa do cronograma com o custo previsto (com BDI), que o Financeiro compara com o gasto real.</div>`;
     renderItensOrc();
 };
 function renderItensOrc() {
@@ -3507,6 +3686,7 @@ RENDER.estoque = el => {
         <div class="stat-card"><div class="stat-num" style="color:${baixos.length ? 'var(--vermelho)' : 'var(--verde)'}">${baixos.length}</div><div class="stat-label">Estoque baixo</div></div>
         <div class="stat-card"><div class="stat-num menor">${brl(valorEst)}</div><div class="stat-label">Valor em estoque</div></div></div>`;
     h += baixos.map(m => `<div class="alerta-item vermelho" onclick="movimento('entrada',${jsArg(m.id)})">⚠️ <div style="flex:1;"><strong>${esc(m.nome)}</strong> — saldo ${fmtN(saldos[m.id])} ${esc(unid(m))} (mínimo ${fmtN(m.minimo)}). Toque para registrar entrada.</div></div>`).join('');
+    if (baixos.length && pode('compras')) h += `<button class="btn-outline" style="width:100%;margin-top:6px;" onclick="pedidoDoEstoqueBaixo()">🛒 Fazer pedido de compra do que está abaixo do mínimo</button>`;
     h += `<div class="btn-row" style="margin:10px 0 12px;"><button class="btn-primary" style="flex:2" onclick="editarMaterial()">+ MATERIAL</button><button class="btn-dark btn-green" onclick="movimento('entrada')">📥 Entrada</button><button class="btn-dark" onclick="movimento('saida')">📤 Saída</button></div>`;
     h += `<div class="section-title">Estoque atual</div>`;
     if (!mats.length) h += '<div class="empty"><div class="icon">🧱</div><h3>Nenhum material cadastrado</h3><p>Cadastre os materiais com estoque mínimo para receber alerta antes de faltar na obra.</p></div>';
@@ -3586,12 +3766,317 @@ function excluirMov(id) {
 }
 
 // =====================================================================
+// COMPRAS — pedido → cotação (até 3 fornecedores) → aprovação → recebimento (estoque + financeiro)
+// =====================================================================
+const ST_COMPRA = { solicitado: ['Solicitado', 'badge-cinza'], cotacao: ['Em cotação', 'badge-pend'], aprovado: ['Aprovado · aguardando entrega', 'badge-azul'], recebido: ['Recebido', 'badge-ok'], cancelado: ['Cancelado', 'badge-cinza'] };
+const MAX_COTACOES = 3;
+let filtroCompras = 'abertos';
+const podeAprovarCompra = () => ['dono', 'engenheiro'].includes(papelAtual());
+const numCompra = c => 'PC-' + String(c.numero || 0).padStart(3, '0');
+function totalCotacao(c, k) {
+    const q = (c.cotacoes || [])[k]; if (!q) return null;
+    let falta = false;
+    const itens = (c.itens || []).reduce((s, it) => { const p = num((q.precos || {})[it.id]); if (p == null) { falta = true; return s; } return s + p * n0(it.qtd); }, 0);
+    return { itens, frete: n0(q.frete), total: itens + n0(q.frete), falta };
+}
+function melhorCotacao(c) {
+    let melhor = -1, v = Infinity;
+    (c.cotacoes || []).forEach((q, k) => { const t = totalCotacao(c, k); if (t && !t.falta && t.total < v) { v = t.total; melhor = k; } });
+    return melhor;
+}
+RENDER.compras = el => {
+    const todas = dbObra('compras').sort((a, b) => n0(b.numero) - n0(a.numero));
+    const abertas = todas.filter(c => ['solicitado', 'cotacao'].includes(c.status)), aguard = todas.filter(c => c.status === 'aprovado');
+    const ym = hojeISO().slice(0, 7), mes = todas.filter(c => c.status === 'recebido' && String((c.recebido || {}).data || '').startsWith(ym)).reduce((s, c) => s + n0(c.total), 0);
+    const mats = dbObra('materiais'), movs = dbObra('movimentos');
+    const baixos = mats.filter(m => n0(m.minimo) > 0 && saldoMaterial(m, movs) <= n0(m.minimo));
+    let h = `<div class="stats-row quatro">
+        <div class="stat-card"><div class="stat-num">${abertas.length}</div><div class="stat-label">Em aberto / cotação</div></div>
+        <div class="stat-card" style="border-top-color:var(--azul)"><div class="stat-num" style="color:var(--azul)">${aguard.length}</div><div class="stat-label">Aguardando entrega</div></div>
+        <div class="stat-card" style="border-top-color:var(--verde)"><div class="stat-num menor">${brl(mes)}</div><div class="stat-label">Comprado no mês</div></div>
+        <div class="stat-card" style="border-top-color:${baixos.length ? 'var(--vermelho)' : 'var(--verde)'}"><div class="stat-num" style="color:${baixos.length ? 'var(--vermelho)' : 'var(--verde)'}">${baixos.length}</div><div class="stat-label">Estoque baixo</div></div></div>`;
+    if (baixos.length) h += `<div class="alerta-item amarelo" onclick="pedidoDoEstoqueBaixo()">🧱 <div style="flex:1;"><strong>${baixos.length} material(is) abaixo do mínimo</strong> — ${baixos.slice(0, 4).map(m => esc(m.nome)).join(', ')}${baixos.length > 4 ? '…' : ''}. Toque para montar o pedido.</div></div>`;
+    h += `<div class="btn-row" style="margin:10px 0 12px;"><button class="btn-primary" style="flex:2" onclick="editarCompra()">+ PEDIDO DE COMPRA</button></div>
+        <div class="filtros"><select onchange="filtroCompras=this.value;renderAba()">${[['abertos', 'Em andamento'], ['recebido', 'Recebidos'], ['todos', 'Todos'], ['cancelado', 'Cancelados']].map(([v, l]) => `<option value="${v}"${v === filtroCompras ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`;
+    const lista = todas.filter(c => filtroCompras === 'todos' || (filtroCompras === 'abertos' ? ['solicitado', 'cotacao', 'aprovado'].includes(c.status) : c.status === filtroCompras));
+    h += `<div class="section-title">Pedidos de compra (${lista.length})</div>`;
+    if (!lista.length) h += `<div class="empty"><div class="icon">🛒</div><h3>Nenhum pedido ${filtroCompras === 'abertos' ? 'em andamento' : 'aqui'}</h3><p>O encarregado faz o pedido no canteiro, você cota com até ${MAX_COTACOES} fornecedores, aprova o melhor preço e, na entrega, o material entra no estoque e a despesa vai para o financeiro.</p></div>`;
+    h += lista.map(cardCompra).join('');
+    el.innerHTML = h;
+};
+function cardCompra(c) {
+    const [sl, sc] = ST_COMPRA[c.status] || ST_COMPRA.solicitado, id = jsArg(c.id), cots = c.cotacoes || [], melhor = melhorCotacao(c);
+    const esc2 = c.escolhida != null ? cots[c.escolhida] : null;
+    const b = [];
+    if (['solicitado', 'cotacao'].includes(c.status)) {
+        if (pode('compras')) {
+            b.push(`<button class="btn-sm btn-sm-dark" onclick="pedirPrecoWpp(${id})">📲 Pedir preço</button>`);
+            if (cots.length < MAX_COTACOES) b.push(`<button class="btn-sm btn-sm-gray" onclick="editarCotacao(${id})">💲 + Cotação</button>`);
+        }
+        if (cots.length) b.push(`<button class="btn-sm btn-sm-gray" onclick="mapaCotacao(${id})">📊 Mapa de cotação</button>`);
+        if (cots.length && podeAprovarCompra()) b.push(`<button class="btn-sm btn-sm-red" onclick="aprovarCompra(${id})">✅ Aprovar</button>`);
+    }
+    if (c.status === 'aprovado') {
+        b.push(`<button class="btn-sm btn-sm-dark" onclick="ordemCompraPdf(${id})">📄 Ordem de compra</button>`);
+        b.push(`<button class="btn-sm btn-sm-gray" onclick="enviarOrdemWpp(${id})">📲 Enviar ao fornecedor</button>`);
+        if (pode('movimentos')) b.push(`<button class="btn-sm btn-sm-green" onclick="receberCompra(${id})">📥 Receber</button>`);
+    }
+    if (c.status === 'recebido') b.push(`<button class="btn-sm btn-sm-gray" onclick="ordemCompraPdf(${id})">📄 Ordem de compra</button>`);
+    if (pode('compras') && ['solicitado', 'cotacao'].includes(c.status)) b.push(`<button class="btn-sm btn-sm-gray" onclick="editarCompra(${id})">✏️</button>`);
+    if (podeAprovarCompra() && ['solicitado', 'cotacao', 'aprovado'].includes(c.status)) b.push(`<button class="btn-sm btn-sm-gray" onclick="cancelarCompra(${id})" title="Cancelar pedido">🚫</button>`);
+    return `<div class="item-card" style="border-left-color:${c.status === 'recebido' ? 'var(--verde)' : c.status === 'aprovado' ? 'var(--azul)' : c.status === 'cancelado' ? '#bbb' : 'var(--amarelo)'}">
+        <div class="item-topo"><div><div class="item-titulo">🛒 ${esc(numCompra(c))}${c.necessario ? ` · para ${fmtDate(c.necessario)}` : ''}</div>
+        <div class="small muted">${fmtDate(c.data)}${c.solicitante ? ' · pedido por ' + esc(c.solicitante) : ''}${c.local ? ' · ' + esc(c.local) : ''}</div></div><span class="badge ${sc}">${sl}</span></div>
+        <div style="font-size:12px;line-height:1.6;">${(c.itens || []).map(it => `• ${esc(it.desc)} — <b>${fmtN(it.qtd, 3)} ${esc(it.unid || '')}</b>${it.mat_id ? ' <span class="small muted">🧱</span>' : ''}`).join('<br>')}</div>
+        ${c.obs ? `<div class="small muted" style="margin-top:4px;">📝 ${esc(c.obs)}</div>` : ''}
+        ${cots.length ? `<div class="small" style="margin-top:6px;">${cots.map((q, k) => { const t = totalCotacao(c, k); return `<span style="display:inline-block;margin:2px 8px 2px 0;${k === c.escolhida ? 'font-weight:700;color:var(--verde);' : k === melhor && c.escolhida == null ? 'font-weight:700;' : ''}">${k === c.escolhida ? '✅' : k === melhor ? '⭐' : '💲'} ${esc(q.forn)}: ${t.falta ? 'incompleta' : brl(t.total)}${pode('compras') && ['solicitado', 'cotacao'].includes(c.status) ? ` <a href="#" onclick="editarCotacao(${id},${k});return false;">editar</a>` : ''}</span>`; }).join('')}</div>` : ''}
+        ${esc2 ? `<div class="small" style="margin-top:4px;color:var(--azul);">🏪 ${esc(esc2.forn)} · ${brl(c.total)}${esc2.prazo ? ' · entrega ' + esc(esc2.prazo) : ''}${c.aprovado ? ' · aprovado por ' + esc(c.aprovado.nome || '') + ' em ' + fmtDate(c.aprovado.em) : ''}</div>` : ''}
+        ${c.recebido ? `<div class="small" style="margin-top:4px;color:var(--verde);">📥 Recebido em ${fmtDate(c.recebido.data)}${c.recebido.nf ? ' · NF ' + esc(c.recebido.nf) : ''}${c.recebido.resp ? ' · por ' + esc(c.recebido.resp) : ''}${c.recebido.desp_id ? ' · 💰 no financeiro' : ''}${(c.recebido.mov_ids || []).length ? ' · 🧱 no estoque' : ''}</div>` : ''}
+        ${c.cancelado ? `<div class="small" style="margin-top:4px;color:var(--vermelho);">🚫 ${esc(c.cancelado.motivo || 'Cancelado')}</div>` : ''}
+        ${b.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;border-top:1px solid var(--borda);padding-top:8px;">${b.join('')}</div>` : ''}</div>`;
+}
+// linhas de itens editáveis dentro do formulário
+let _itensCompra = [];
+function linhaItemCompra(it, i) {
+    return `<div class="ci-linha" data-i="${i}"><input class="ci-desc" list="dlMatCompra" placeholder="Material ou serviço" maxlength="140" value="${esc(it.desc || '')}" oninput="ciMaterial(this)">
+        <input class="ci-qtd" inputmode="decimal" placeholder="Qtd" value="${it.qtd != null ? esc(String(it.qtd).replace('.', ',')) : ''}">
+        <input class="ci-unid" list="dlUnidCompra" placeholder="un" maxlength="12" value="${esc(it.unid || '')}">
+        <button type="button" class="btn-icon" onclick="this.parentNode.remove()" aria-label="Remover item">✕</button></div>`;
+}
+function ciMaterial(inp) {
+    const m = dbObra('materiais').find(x => x.nome.toLowerCase() === inp.value.trim().toLowerCase());
+    const u = inp.parentNode.querySelector('.ci-unid');
+    if (m && u && !u.value) u.value = unid(m);
+}
+function ciAdicionar() { const box = $('ciItens'); if (!box) return; box.insertAdjacentHTML('beforeend', linhaItemCompra({}, box.children.length)); box.lastElementChild.querySelector('.ci-desc').focus(); }
+function lerItensCompra() {
+    const mats = dbObra('materiais');
+    return [...document.querySelectorAll('#ciItens .ci-linha')].map(l => {
+        const desc = l.querySelector('.ci-desc').value.trim(), qtd = num(l.querySelector('.ci-qtd').value), u = l.querySelector('.ci-unid').value.trim();
+        if (!desc && qtd == null) return null;
+        const m = mats.find(x => x.nome.toLowerCase() === desc.toLowerCase());
+        const antigo = _itensCompra.find(x => x.desc === desc);
+        return { id: (antigo && antigo.id) || dbId(), desc, qtd, unid: u || (m ? unid(m) : 'un'), mat_id: m ? m.id : null };
+    }).filter(Boolean);
+}
+async function editarCompra(id, itensIniciais) {
+    const c = id ? dbUm('compras', id) : null;
+    if (!podeGravar()) return;
+    if (!pode('compras')) { semPermissao(); return; }
+    _itensCompra = c ? (c.itens || []).map(x => Object.assign({}, x)) : (itensIniciais || []);
+    const linhas = (_itensCompra.length ? _itensCompra : [{}, {}]).map(linhaItemCompra).join('');
+    const mats = dbObra('materiais');
+    let itens = null;
+    const v = await formulario({
+        titulo: c ? '✏️ ' + numCompra(c) : '🛒 Novo pedido de compra', salvar: c ? 'SALVAR PEDIDO' : 'ENVIAR PEDIDO',
+        valores: c || { data: hojeISO(), solicitante: (perfilAtual().nome || '').split(' ')[0] },
+        campos: [
+            { id: 'itens', tipo: 'html', html: `<label>Itens *</label><div id="ciItens">${linhas}</div>
+                <datalist id="dlMatCompra">${mats.map(m => `<option value="${esc(m.nome)}">`).join('')}</datalist>
+                <datalist id="dlUnidCompra">${UNIDADES.map(u => `<option value="${esc(String(u).split(' ')[0])}">`).join('')}</datalist>
+                <button type="button" class="btn-sm btn-sm-gray" style="margin-top:6px;" onclick="ciAdicionar()">+ Item</button>
+                <div class="hint">Escreva o nome igual ao cadastrado no Estoque (aparece na lista) para dar entrada automática quando chegar.</div>` },
+            { id: 'necessario', label: 'Precisa chegar até', tipo: 'date', linha: 'a' }, { id: 'data', label: 'Data do pedido', tipo: 'date', req: true, linha: 'a' },
+            { id: 'solicitante', label: 'Pedido por', maxlen: 80, linha: 'b' }, { id: 'local', label: 'Aplicação / local', placeholder: 'Ex: Alvenaria 2º pav.', maxlen: 120, linha: 'b' },
+            { id: 'obs', label: 'Observações', tipo: 'textarea', altura: 50, maxlen: 600 }],
+        validar: () => {
+            itens = lerItensCompra();
+            if (!itens.length) return 'Inclua pelo menos um item.';
+            const ruim = itens.find(it => !it.desc || !(n0(it.qtd) > 0));
+            return ruim ? `Confira o item "${ruim.desc || 'sem nome'}": informe o nome e a quantidade.` : null;
+        }
+    });
+    if (!v || !itens) return;
+    const numero = c ? c.numero : dbObra('compras').reduce((m, x) => Math.max(m, n0(x.numero)), 0) + 1;
+    // itens que mudaram invalidam preços antigos só deles
+    const cots = c ? (c.cotacoes || []).map(q => Object.assign({}, q, { precos: Object.fromEntries(Object.entries(q.precos || {}).filter(([k]) => itens.some(it => it.id === k))) })) : [];
+    const reg = Object.assign({}, c || { obra_id: obraAtual, status: 'solicitado', cotacoes: [] }, v, { numero, itens, cotacoes: cots });
+    if (!dbSave('compras', reg)) return;
+    renderAba(); mostrarToast(c ? '✅ Pedido atualizado.' : `✅ ${numCompra(reg)} criado. Agora peça os preços aos fornecedores.`, 3500);
+}
+function pedidoDoEstoqueBaixo() {
+    const movs = dbObra('movimentos');
+    const itens = dbObra('materiais').filter(m => n0(m.minimo) > 0 && saldoMaterial(m, movs) <= n0(m.minimo))
+        .map(m => ({ id: dbId(), desc: m.nome, unid: unid(m), mat_id: m.id, qtd: Math.max(1, Math.ceil(n0(m.minimo) * 2 - saldoMaterial(m, movs))) }));
+    if (!itens.length) { alert('Nenhum material abaixo do estoque mínimo.'); return; }
+    if (abaAtual !== 'compras') irAba('compras');
+    editarCompra(null, itens);
+}
+function textoItensCompra(c, precos) {
+    return (c.itens || []).map((it, i) => `${i + 1}. ${it.desc} — ${fmtN(it.qtd, 3)} ${it.unid || ''}${precos ? ` × R$ ${fmt(precos[it.id])} = R$ ${fmt(n0(precos[it.id]) * n0(it.qtd))}` : ''}`).join('\n');
+}
+function pedirPrecoWpp(id) {
+    const c = dbUm('compras', id), o = obraAtualObj(), p = perfilAtual(); if (!c) return;
+    const t = `Olá! Por favor, me passe o orçamento dos itens abaixo para a obra *${o.nome}*${o.endereco ? ` (${o.endereco})` : ''}:\n\n${textoItensCompra(c)}\n\n${c.necessario ? `Entrega até: ${fmtDate(c.necessario)}\n` : ''}Informe preço unitário, frete, prazo de entrega e forma de pagamento.\n\nObrigado!\n${p.empresa || p.nome || ''}${p.tel ? ' · ' + p.tel : ''}`;
+    if (c.status === 'solicitado' && pode('compras')) { c.status = 'cotacao'; dbSave('compras', c); renderAba(); }
+    window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+}
+async function editarCotacao(id, k) {
+    const c = dbUm('compras', id); if (!c) return;
+    if (!podeGravar()) return;
+    const q = k != null ? (c.cotacoes || [])[k] : null;
+    if (!q && (c.cotacoes || []).length >= MAX_COTACOES) { alert(`Máximo de ${MAX_COTACOES} cotações por pedido.`); return; }
+    const valores = Object.assign({}, q || {}); (c.itens || []).forEach(it => { valores['p_' + it.id] = q ? (q.precos || {})[it.id] : (dbUm('materiais', it.mat_id) || {}).preco; });
+    const v = await formulario({
+        titulo: q ? '💲 Cotação — ' + q.forn : `💲 Cotação ${(c.cotacoes || []).length + 1} de ${MAX_COTACOES}`, salvar: 'SALVAR COTAÇÃO', valores,
+        campos: [{ id: 'forn', label: 'Fornecedor', req: true, maxlen: 120, linha: 'a' }, { id: 'tel', label: 'Telefone / WhatsApp', maxlen: 40, linha: 'a' }]
+            .concat((c.itens || []).map(it => ({ id: 'p_' + it.id, label: `${it.desc} (${fmtN(it.qtd, 3)} ${it.unid}) — R$ por ${it.unid}`, tipo: 'number', min: 0, step: '0.01' })))
+            .concat([{ id: 'frete', label: 'Frete (R$)', tipo: 'number', min: 0, step: '0.01', linha: 'b' }, { id: 'prazo', label: 'Prazo de entrega', placeholder: 'Ex: 2 dias úteis', maxlen: 60, linha: 'b' },
+                { id: 'cond', label: 'Pagamento', placeholder: 'Ex: 28 dias no boleto', maxlen: 80 }, { id: 'obs', label: 'Observações', maxlen: 300 }]),
+        excluir: q ? async () => confirm('Excluir esta cotação?') : null
+    });
+    if (!v) return;
+    const cots = (c.cotacoes || []).slice();
+    if (v.__excluido) { cots.splice(k, 1); if (c.escolhida != null) c.escolhida = null; }
+    else {
+        const precos = {}; (c.itens || []).forEach(it => { if (v['p_' + it.id] != null) precos[it.id] = v['p_' + it.id]; delete v['p_' + it.id]; });
+        const nova = Object.assign({ id: (q && q.id) || dbId() }, v, { precos });
+        if (q) cots[k] = nova; else cots.push(nova);
+    }
+    c.cotacoes = cots; if (c.status === 'solicitado') c.status = 'cotacao';
+    if (dbSave('compras', c)) { renderAba(); mostrarToast(v.__excluido ? 'Cotação excluída.' : '✅ Cotação salva.'); }
+}
+function htmlMapaCotacao(c) {
+    const cots = c.cotacoes || [], melhor = melhorCotacao(c);
+    const menorItem = it => Math.min(...cots.map(q => num((q.precos || {})[it.id])).filter(x => x != null));
+    return `<table class="doc-tab" style="margin-top:8px;"><thead><tr><th>Item</th><th class="n">Qtd</th>${cots.map((q, k) => `<th class="n">${k === melhor ? '⭐ ' : ''}${esc(q.forn)}</th>`).join('')}</tr></thead><tbody>` +
+        (c.itens || []).map(it => { const mi = menorItem(it); return `<tr><td>${esc(it.desc)}</td><td class="n">${fmtN(it.qtd, 3)} ${esc(it.unid)}</td>${cots.map(q => { const p = num((q.precos || {})[it.id]); return `<td class="n"${p != null && p === mi && cots.length > 1 ? ' style="background:#ecfdf5;font-weight:700;"' : ''}>${p != null ? fmt(p) + '<br><span style="color:#666;">' + fmt(p * n0(it.qtd)) + '</span>' : '—'}</td>`; }).join('')}</tr>`; }).join('') +
+        `<tr><td colspan="2"><b>Frete</b></td>${cots.map(q => `<td class="n">${fmt(q.frete)}</td>`).join('')}</tr>
+        <tr><td colspan="2"><b>TOTAL</b></td>${cots.map((q, k) => { const t = totalCotacao(c, k); return `<td class="n"><b>${t.falta ? 'incompleta' : brl(t.total)}</b></td>`; }).join('')}</tr>
+        <tr><td colspan="2">Prazo · pagamento</td>${cots.map(q => `<td class="n">${esc(q.prazo || '—')}<br>${esc(q.cond || '—')}</td>`).join('')}</tr></tbody></table>` +
+        (melhor >= 0 ? `<p style="font-size:11px;margin-top:8px;">⭐ Menor preço total: <b>${esc(cots[melhor].forn)}</b> — ${brl(totalCotacao(c, melhor).total)}. Em verde, o menor preço de cada item.</p>` : '');
+}
+function mapaCotacao(id) {
+    const c = dbUm('compras', id), o = obraAtualObj(); if (!c) return;
+    abrirDoc(`Mapa de cotação ${numCompra(c)} - ${o.nome}`, docCabecalho('MAPA DE COTAÇÃO', esc(numCompra(c)) + '<br>' + fmtDate(c.data)) + docObra(o) + htmlMapaCotacao(c) +
+        docAssinaturas([{ papel: 'Comprador / responsável', nome: perfilAtual().nome }, { papel: 'Aprovação', nome: '' }]) + docRodape());
+}
+async function aprovarCompra(id) {
+    const c = dbUm('compras', id); if (!c) return;
+    if (!podeAprovarCompra()) { alert('Só o titular ou um engenheiro da equipe aprova compras.'); return; }
+    if (!podeGravar()) return;
+    const cots = c.cotacoes || [], melhor = melhorCotacao(c);
+    const ops = cots.map((q, k) => { const t = totalCotacao(c, k); return [String(k), `${q.forn} — ${t.falta ? 'cotação incompleta' : brl(t.total)}${k === melhor ? ' ⭐ menor preço' : ''}`]; });
+    const v = await formulario({ titulo: '✅ Aprovar ' + numCompra(c), salvar: 'APROVAR COMPRA', valores: { k: String(melhor >= 0 ? melhor : 0), nome: perfilAtual().nome },
+        campos: [{ id: 'k', label: 'Fornecedor escolhido', tipo: 'select', opcoes: ops }, { id: 'nome', label: 'Aprovado por', req: true, maxlen: 80 },
+            { id: 'motivo', label: 'Justificativa (se não for o menor preço)', maxlen: 300, se: x => +x.k !== melhor }],
+        validar: x => { const t = totalCotacao(c, +x.k); return t.falta ? 'Esta cotação está sem o preço de algum item. Complete a cotação antes de aprovar.' : (+x.k !== melhor && melhor >= 0 && !x.motivo ? 'Explique por que não escolheu o menor preço.' : null); } });
+    if (!v) return;
+    const k = +v.k, t = totalCotacao(c, k);
+    Object.assign(c, { status: 'aprovado', escolhida: k, total: Math.round(t.total * 100) / 100, aprovado: { nome: v.nome, em: new Date().toISOString(), motivo: v.motivo || null } });
+    if (dbSave('compras', c)) { renderAba(); mostrarToast(`✅ Compra aprovada com ${cots[k].forn}. Envie a ordem de compra ao fornecedor.`, 4000); }
+}
+function ordemCompraPdf(id) {
+    const c = dbUm('compras', id), o = obraAtualObj(); if (!c || c.escolhida == null) return;
+    const q = c.cotacoes[c.escolhida], t = totalCotacao(c, c.escolhida);
+    const html = docCabecalho('ORDEM DE COMPRA', esc(numCompra(c)) + '<br>' + fmtDate((c.aprovado || {}).em || c.data)) + docObra(o) +
+        `<div class="doc-grid" style="grid-template-columns:repeat(3,1fr);margin-top:8px;"><div><b>Fornecedor</b>${esc(q.forn)}${q.tel ? '<br>' + esc(q.tel) : ''}</div><div><b>Entrega</b>${esc(q.prazo || '—')}${c.necessario ? '<br>até ' + fmtDate(c.necessario) : ''}</div><div><b>Pagamento</b>${esc(q.cond || '—')}</div></div>
+        <table class="doc-tab" style="margin-top:8px;"><thead><tr><th>#</th><th>Item</th><th class="n">Qtd</th><th class="n">Preço unit.</th><th class="n">Total</th></tr></thead><tbody>${(c.itens || []).map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.desc)}</td><td class="n">${fmtN(it.qtd, 3)} ${esc(it.unid)}</td><td class="n">${fmt(q.precos[it.id])}</td><td class="n">${fmt(n0(q.precos[it.id]) * n0(it.qtd))}</td></tr>`).join('')}
+        <tr><td colspan="4" class="n">Frete</td><td class="n">${fmt(t.frete)}</td></tr><tr><td colspan="4" class="n"><b>TOTAL</b></td><td class="n"><b>${brl(t.total)}</b></td></tr></tbody></table>
+        <p style="font-size:11px;margin-top:8px;">Entregar na obra: <b>${esc(o.endereco || o.nome)}</b>. ${c.local ? 'Aplicação: ' + esc(c.local) + '. ' : ''}A nota fiscal deve citar ${esc(numCompra(c))}.${q.obs ? '<br>Obs.: ' + esc(q.obs) : ''}</p>` +
+        docAssinaturas([{ papel: 'Aprovado por', nome: (c.aprovado || {}).nome, em: (c.aprovado || {}).em }, { papel: 'Fornecedor — de acordo', nome: q.forn }]) + docRodape();
+    abrirDoc(`Ordem de compra ${numCompra(c)} - ${o.nome}`, html);
+}
+function enviarOrdemWpp(id) {
+    const c = dbUm('compras', id), o = obraAtualObj(), p = perfilAtual(); if (!c || c.escolhida == null) return;
+    const q = c.cotacoes[c.escolhida], t = totalCotacao(c, c.escolhida);
+    const tel = String(q.tel || '').replace(/\D/g, ''), fone = tel.length >= 10 ? (tel.length <= 11 ? '55' + tel : tel) : '';
+    const txt = `*ORDEM DE COMPRA ${numCompra(c)}*\nObra: ${o.nome}${o.endereco ? '\nEntrega: ' + o.endereco : ''}\n\n${textoItensCompra(c, q.precos)}${t.frete ? `\nFrete: R$ ${fmt(t.frete)}` : ''}\n*Total: R$ ${fmt(t.total)}*\n${q.prazo ? '\nPrazo: ' + q.prazo : ''}${q.cond ? '\nPagamento: ' + q.cond : ''}\n\nFavor citar ${numCompra(c)} na nota fiscal. Obrigado!\n${p.empresa || p.nome || ''}`;
+    window.open('https://wa.me/' + fone + '?text=' + encodeURIComponent(txt), '_blank');
+}
+async function receberCompra(id) {
+    const c = dbUm('compras', id); if (!c || c.escolhida == null) return;
+    if (!podeGravar()) return;
+    const q = c.cotacoes[c.escolhida], comEstoque = (c.itens || []).filter(it => it.mat_id && dbUm('materiais', it.mat_id));
+    const podeFin = pode('despesas');
+    const v = await formulario({ titulo: '📥 Receber ' + numCompra(c), salvar: 'CONFIRMAR RECEBIMENTO',
+        valores: { data: hojeISO(), resp: (perfilAtual().nome || '').split(' ')[0], estoque: true, financeiro: podeFin, pago: false, venc: hojeISO() },
+        campos: [{ id: 'data', label: 'Data da entrega', tipo: 'date', req: true, linha: 'a' }, { id: 'nf', label: 'Nota fiscal', maxlen: 60, linha: 'a' },
+            { id: 'resp', label: 'Recebido por', maxlen: 80 },
+            { id: 'estoque', label: comEstoque.length ? `Dar entrada no estoque (${comEstoque.length} de ${(c.itens || []).length} itens cadastrados no Estoque)` : 'Nenhum item está cadastrado no Estoque', tipo: 'checkbox' },
+            { id: 'financeiro', label: `Lançar ${brl(c.total)} como despesa no financeiro`, tipo: 'checkbox', se: () => podeFin },
+            { id: 'pago', label: 'Já foi pago', tipo: 'checkbox', se: x => podeFin && x.financeiro },
+            { id: 'venc', label: 'Vencimento', tipo: 'date', se: x => podeFin && x.financeiro && !x.pago },
+            { id: 'info', tipo: 'html', html: podeFin ? '' : '<div class="hint">O lançamento no financeiro fica com o titular ou o engenheiro.</div>' },
+            { id: 'obs', label: 'Observações (faltas, avarias)', maxlen: 300 }] });
+    if (!v) return;
+    const mov_ids = [];
+    if (v.estoque) comEstoque.forEach(it => {
+        const mv = dbSave('movimentos', { obra_id: obraAtual, mat_id: it.mat_id, tipo: 'entrada', qtd: it.qtd, data: v.data, forn: q.forn, nf: v.nf || null, valorUnit: num(q.precos[it.id]), resp: v.resp || null, obs: numCompra(c), compra_id: c.id });
+        if (mv) { mov_ids.push(mv.id); const m = dbUm('materiais', it.mat_id); if (m && num(q.precos[it.id]) && n0(m.preco) !== n0(q.precos[it.id]) && pode('materiais')) { m.preco = num(q.precos[it.id]); dbSave('materiais', m); } }
+    });
+    let desp_id = null;
+    if (podeFin && v.financeiro) {
+        const d = dbSave('despesas', { obra_id: obraAtual, tipo: 'despesa', cat: 'material', desc: `${numCompra(c)} — ${(c.itens || []).map(it => it.desc).slice(0, 3).join(', ')}${(c.itens || []).length > 3 ? '…' : ''}`, valor: c.total, data: v.data, status: v.pago ? 'pago' : 'pendente', venc: v.pago ? null : (v.venc || v.data), pag: q.cond || null, forn: q.forn, nf: v.nf || null, compra_id: c.id });
+        if (d) desp_id = d.id;
+    }
+    Object.assign(c, { status: 'recebido', recebido: { data: v.data, nf: v.nf || null, resp: v.resp || null, obs: v.obs || null, mov_ids, desp_id } });
+    if (dbSave('compras', c)) { renderAba(); mostrarToast(`✅ Recebido.${mov_ids.length ? ' Estoque atualizado.' : ''}${desp_id ? ' Despesa lançada.' : ''}`, 3500); }
+}
+async function cancelarCompra(id) {
+    const c = dbUm('compras', id); if (!c) return;
+    const motivo = prompt(`Cancelar ${numCompra(c)}? Informe o motivo:`);
+    if (motivo == null) return;
+    Object.assign(c, { status: 'cancelado', cancelado: { motivo: motivo.trim() || 'Cancelado', em: new Date().toISOString() } });
+    if (dbSave('compras', c)) renderAba();
+}
+
+// =====================================================================
+// ORÇAMENTO → CRONOGRAMA: cada grupo do orçamento vira uma etapa com o custo previsto (com BDI)
+// =====================================================================
+function gruposOrcamento(o) {
+    const f = totaisOrc(o).fator, grupos = []; let g = null;
+    (o.itens || []).forEach(it => {
+        if (it.tipo === 'grupo') { g = { id: it.id, nome: String(it.desc || '').trim() || 'Etapa sem nome', custo: 0 }; grupos.push(g); return; }
+        if (!g) { g = { id: 'sem_grupo', nome: 'Serviços preliminares', custo: 0 }; grupos.push(g); }
+        g.custo += n0(it.qtd) * n0(it.preco) * f;
+    });
+    return grupos.filter(x => x.custo > 0).map(x => Object.assign(x, { custo: Math.round(x.custo * 100) / 100 }));
+}
+async function orcParaCronograma() {
+    if (!podeGravar()) return;
+    if (!pode('etapas')) { semPermissao(); return; }
+    salvarOrcAgora();
+    const ob = obraAtualObj(), grupos = gruposOrcamento(orc);
+    if (!grupos.length) { alert('Organize o orçamento em grupos/etapas (botão "+ Grupo / etapa") e preencha os preços. Cada grupo vira uma etapa do cronograma.'); return; }
+    const existentes = dbObra('etapas');
+    const ligada = g => existentes.find(e => e.orc_grupo === g.id) || existentes.find(e => String(e.nome).trim().toLowerCase() === g.nome.toLowerCase());
+    const novas = grupos.filter(g => !ligada(g)), atualizar = grupos.filter(g => ligada(g));
+    const v = await formulario({ titulo: '📅 Cronograma pelo orçamento', salvar: 'GERAR CRONOGRAMA',
+        valores: { ini: ob.inicio || hojeISO(), fim: ob.fim || addDias(ob.inicio || hojeISO(), 120), valorObra: !n0(ob.orcamento) },
+        campos: [{ id: 'info', tipo: 'html', html: `<div class="hint" style="font-size:12px;line-height:1.6;">${grupos.length} grupo(s) do orçamento · total ${brl(grupos.reduce((s, g) => s + g.custo, 0))} com BDI.<br>
+                ${novas.length ? `➕ <b>${novas.length}</b> etapa(s) nova(s) no cronograma, com datas distribuídas pelo custo.<br>` : ''}${atualizar.length ? `🔄 <b>${atualizar.length}</b> etapa(s) já existente(s): só o custo previsto é atualizado (datas e avanço não mudam).<br>` : ''}
+                O custo previsto de cada etapa pondera o avanço físico, a curva S e o comparativo orçado × gasto no Financeiro.</div>` },
+            { id: 'ini', label: 'Início da obra', tipo: 'date', req: true, linha: 'a', se: () => novas.length > 0 }, { id: 'fim', label: 'Término previsto', tipo: 'date', req: true, linha: 'a', se: () => novas.length > 0 },
+            { id: 'valorObra', label: `Usar ${brl(totaisOrc(orc).total)} como valor da obra`, tipo: 'checkbox' }],
+        validar: x => novas.length && x.fim <= x.ini ? 'O término precisa ser depois do início.' : null });
+    if (!v) return;
+    atualizar.forEach(g => { const e = ligada(g); e.custo = g.custo; e.orc_grupo = g.id; e.status = statusEtapa(e); dbSave('etapas', e); });
+    if (novas.length) {
+        // datas: cada etapa ocupa uma fatia proporcional ao custo, com sobreposição de 15% com a anterior
+        const dur = diasEntre(v.ini, v.fim) + 1, tot = novas.reduce((s, g) => s + g.custo, 0);
+        let acc = 0;
+        novas.forEach(g => {
+            const fatia = g.custo / tot * dur, ini = addDias(v.ini, Math.max(0, Math.round(acc - fatia * 0.15)));
+            acc += fatia;
+            const fim = addDias(v.ini, Math.min(dur - 1, Math.round(acc) - 1));
+            dbSave('etapas', { obra_id: obraAtual, nome: g.nome.slice(0, 120), inicioPrev: ini, fimPrev: fim < ini ? ini : fim, avanco: 0, custo: g.custo, status: 'nao-iniciada', orc_grupo: g.id });
+        });
+    }
+    const o = dbUm('obras', obraAtual);
+    if (v.valorObra && o && pode('obras')) { o.orcamento = Math.round(totaisOrc(orc).total * 100) / 100; if (!o.inicio && v.ini) o.inicio = v.ini; if (!o.fim && v.fim) o.fim = v.fim; dbSave('obras', o); carregarObras(); }
+    atualizarAvancoObra();
+    mostrarToast(`✅ Cronograma ${novas.length ? 'gerado' : 'atualizado'} pelo orçamento.`, 3500);
+    irAba('cronograma');
+}
+
+// =====================================================================
 // FOTOS
 // =====================================================================
 let filtroFotos = { etapa: '', rdo: true };
 function todasFotosObra() {
     const proprias = dbObra('fotos').map(f => Object.assign({ origem: 'foto' }, f));
-    const deRdo = filtroFotos.rdo ? dbObra('rdos').flatMap(r => (r.fotos || []).map((f, i) => ({ id: f.id || r.id + '_' + i, path: f.path, data: r.data, etapa: 'RDO', desc: numRdo(r) + ' — foto ' + (i + 1), lat: f.lat, lng: f.lng, origem: 'rdo', rdo_id: r.id }))) : [];
+    const deRdo = filtroFotos.rdo ? dbObra('rdos').flatMap(r => (r.fotos || []).map((f, i) => ({ id: f.id || r.id + '_' + i, path: f.path, data: r.data, etapa: 'RDO', desc: numRdo(r) + ' — ' + (f.leg || 'foto ' + (i + 1)), lat: f.lat, lng: f.lng, origem: 'rdo', rdo_id: r.id }))) : [];
     return proprias.concat(deRdo).sort((a, b) => String(b.data).localeCompare(String(a.data)));
 }
 RENDER.fotos = el => {
@@ -3615,8 +4100,15 @@ async function adicionarFotos(input) {
     if (files.length > 20) { alert('Envie no máximo 20 fotos por vez.'); return; }
     const etapas = dbObra('etapas').map(e => e.nome);
     const opcoes = [...new Set(etapas.concat(['Geral / progresso', 'Fundação', 'Estrutura', 'Alvenaria', 'Cobertura', 'Instalações', 'Revestimentos', 'Acabamento', 'Ocorrência', 'Entrega']))];
-    const v = await formulario({ titulo: `📸 ${files.length} foto(s)`, salvar: 'SALVAR FOTOS', valores: { data: hojeISO(), etapa: opcoes[0], carimbo: true, gps: true },
+    let sug = null;
+    if (iaFotoDisponivel()) {
+        mostrarToast('🤖 A IA está descrevendo a foto…', 9000);
+        try { sug = await comPrazo(legendaIA(files[0]), 20000); } catch (e) { sug = null; }
+        $('toastMsg').style.display = 'none';
+    }
+    const v = await formulario({ titulo: `📸 ${files.length} foto(s)`, salvar: 'SALVAR FOTOS', valores: { data: hojeISO(), etapa: sug && sug.etapa && opcoes.includes(sug.etapa) ? sug.etapa : opcoes[0], desc: sug && sug.legenda ? sug.legenda : '', carimbo: true, gps: true },
         campos: [{ id: 'etapa', label: 'Etapa', tipo: 'select', opcoes }, { id: 'desc', label: 'Descrição', req: true, placeholder: 'Ex: Concretagem da laje do 1º pavimento', maxlen: 200 },
+            { id: 'iaInfo', tipo: 'html', html: sug && sug.legenda ? `<div class="hint" style="margin-top:-6px;">🤖 Descrição sugerida pela IA${files.length > 1 ? ' a partir da 1ª foto' : ''}. Confira antes de salvar.</div>` : '' },
             { id: 'data', label: 'Data da foto', tipo: 'date', linha: 'a' }, { id: 'obs', label: 'Observação', linha: 'a', maxlen: 200 },
             { id: 'carimbo', label: 'Gravar data, hora e obra na imagem', tipo: 'checkbox' }, { id: 'gps', label: 'Incluir localização (GPS)', tipo: 'checkbox', se: x => x.carimbo }] });
     if (!v) return;
@@ -3640,7 +4132,7 @@ function verFoto(id, path) {
         ${f.desc ? `<div style="margin-top:10px;"><div class="foto-etapa">${esc(f.etapa || '')}</div><div style="font-weight:600;">${esc(f.desc)}</div><div class="small muted">${fmtDate(f.data)}${f.obs ? ' · ' + esc(f.obs) : ''}</div>
         ${f.lat ? `<a class="small" style="color:var(--azul);" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${f.lat},${f.lng}">📍 Ver local no mapa (${f.lat.toFixed(5)}, ${f.lng.toFixed(5)})</a>` : ''}</div>` : ''}
         <div class="btn-row" style="margin-top:12px;">${u ? `<a class="btn-dark" style="text-align:center;text-decoration:none;" href="${esc(u)}" target="_blank" rel="noopener">⬇️ Abrir / baixar</a>` : ''}
-        ${f.origem === 'foto' ? `<button class="btn-outline" onclick="editarFoto(${jsArg(f.id)})">✏️ Editar</button><button class="btn-outline" style="color:var(--vermelho);" onclick="excluirFoto(${jsArg(f.id)})">🗑️ Excluir</button>` : ''}</div>`;
+        ${f.origem === 'foto' ? `<button class="btn-outline" onclick="fotoLegendaIA(${jsArg(f.id)})" title="Sugerir legenda com IA">🤖 Legenda</button><button class="btn-outline" onclick="editarFoto(${jsArg(f.id)})">✏️ Editar</button><button class="btn-outline" style="color:var(--vermelho);" onclick="excluirFoto(${jsArg(f.id)})">🗑️ Excluir</button>` : ''}</div>`;
     abrirModal('modalDetalhe');
     if (!u) linksDasFotos([f.path]).then(() => { if (URLS_FOTOS[f.path] && $('modalDetalhe').classList.contains('active')) { const box = $('detalheContent').querySelector('.lightbox'); if (box) box.innerHTML = `<img src="${esc(URLS_FOTOS[f.path])}" alt="">`; } });
 }
@@ -4447,6 +4939,20 @@ function criarDadosDemo() {
         { id: 'sg2', obra_id: 'o1', tipo: 'condicao', data: d(-20), local: 'Quadro provisório', descricao: 'Quadro elétrico provisório sem tampa.', acao_corretiva: 'Tampa instalada e quadro sinalizado.', resp_acao: 'Roberto Elétrica', prazo: d(-18), status: 'encerrada', encerrada_em: d(-19) }
     ];
     DEMO_DADOS.modelos_check = [];
+    DEMO_DADOS.compras = [
+        { id: 'pc1', obra_id: 'o1', numero: 3, data: d(0), necessario: d(3), solicitante: 'Antônio', local: 'Alvenaria 2º pavimento', status: 'cotacao',
+            itens: [{ id: 'ci1', desc: 'Cimento CP-II 50 kg', qtd: 60, unid: 'sc', mat_id: 'm1' }, { id: 'ci2', desc: 'Bloco cerâmico 14x19x29', qtd: 2000, unid: 'un', mat_id: 'm2' }],
+            cotacoes: [{ id: 'q1', forn: 'Depósito ABC', tel: '(11) 90000-0001', precos: { ci1: 38.9, ci2: 2.45 }, frete: 0, prazo: '2 dias', cond: '28 dias boleto' },
+                { id: 'q2', forn: 'Casa do Construtor Sul', tel: '(11) 90000-0002', precos: { ci1: 37.5, ci2: 2.6 }, frete: 120, prazo: '1 dia', cond: 'PIX' },
+                { id: 'q3', forn: 'Mega Materiais', tel: '(11) 90000-0003', precos: { ci1: 39.9, ci2: 2.39 }, frete: 80, prazo: '3 dias', cond: '30/60 dias' }] },
+        { id: 'pc2', obra_id: 'o1', numero: 2, data: d(-6), necessario: d(-2), solicitante: 'Antônio', status: 'aprovado', escolhida: 0, total: 2022,
+            itens: [{ id: 'ci3', desc: 'Vergalhão CA-50 10 mm', qtd: 36, unid: 'barra', mat_id: 'm4' }, { id: 'ci4', desc: 'Arame recozido 18', qtd: 10, unid: 'kg', mat_id: null }],
+            cotacoes: [{ id: 'q4', forn: 'Aço Belo', tel: '(11) 90000-0004', precos: { ci3: 52, ci4: 15 }, frete: 0, prazo: 'amanhã', cond: '28 dias' }], aprovado: { nome: 'Eng. Responsável', em: d(-5) + 'T10:00:00' } },
+        { id: 'pc3', obra_id: 'o1', numero: 1, data: d(-12), solicitante: 'Antônio', status: 'recebido', escolhida: 0, total: 1680,
+            itens: [{ id: 'ci5', desc: 'Areia média', qtd: 12, unid: 'm³', mat_id: 'm3' }],
+            cotacoes: [{ id: 'q5', forn: 'Mineração Silva', precos: { ci5: 140 }, frete: 0, prazo: '1 dia', cond: 'PIX' }], aprovado: { nome: 'Eng. Responsável', em: d(-11) + 'T09:00:00' },
+            recebido: { data: d(-10), nf: '5521', resp: 'Marcos', mov_ids: ['x'], desp_id: 'x' } }
+    ];
 }
 
 // ===== MODO SERVIÇOS (limpeza, portaria, zeladoria, facilities) =====
@@ -4666,7 +5172,7 @@ function criarDadosDemoServicos() {
         { id: 'o2', nome: 'Edifício Comercial Tamboré Office', cliente: 'Tamboré Office Condomínio', tipo: 'Condomínio comercial', endereco: 'Av. Marcos Penteado, 1200 — Tamboré, Santana de Parnaíba/SP', inicio: d(-220), orcamento: 26400, status: 'andamento', avanco: 0, criado_em: d(-220) },
         { id: 'o3', nome: 'Clínica Vida Plena', cliente: 'Vida Plena Serviços Médicos', tipo: 'Hospital / clínica', endereco: 'Rua da Saúde, 45 — Centro, Osasco/SP', inicio: d(-90), orcamento: 12800, status: 'andamento', avanco: 0, criado_em: d(-90) }
     ];
-    ['etapas', 'orcamentos', 'medicoes', 'checklists', 'dds', 'seguranca', 'modelos_check'].forEach(t => { D[t] = []; });
+    ['etapas', 'orcamentos', 'medicoes', 'checklists', 'dds', 'seguranca', 'modelos_check', 'compras'].forEach(t => { D[t] = []; });
     D.funcionarios = [['f1', 'Marcos Oliveira', 'Porteiro(a)', 'CLT', 2350], ['f2', 'Rogério Santos', 'Porteiro(a)', 'CLT', 2350], ['f3', 'Luciana Ferreira', 'Auxiliar de limpeza', 'CLT', 1980], ['f4', 'Aparecida Gomes', 'Auxiliar de limpeza', 'CLT', 1980], ['f5', 'Sandra Lima', 'Faxineiro(a)', 'CLT', 1980], ['f6', 'Edson Ribeiro', 'Zelador(a)', 'CLT', 2600], ['f7', 'Fábio Costa', 'Folguista', 'Diarista', 140]]
         .map(([id, nome, cargo, contrato, valor]) => ({ id, obra_id: 'o1', nome, cargo, contrato, valor, tipoValor: contrato === 'CLT' ? 'mes' : 'dia', admissao: d(-300), ativo: true, epis: cargo.includes('limpeza') || cargo.includes('Faxin') ? ['Luvas', 'Botas de borracha', 'Uniforme'] : ['Uniforme', 'Crachá'], pin_hash: 'demo' }));
     D.presencas = [];
