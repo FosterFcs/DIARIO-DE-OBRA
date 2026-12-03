@@ -444,6 +444,12 @@
             *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
         }
 
+        details.faq{border-bottom:1px solid var(--borda);}
+        details.faq summary{cursor:pointer;padding:12px 4px;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;gap:10px;}
+        details.faq summary::-webkit-details-marker{display:none;}
+        details.faq summary::after{content:'+';color:var(--laranja,#FF6A00);font-weight:800;font-size:18px;line-height:1;}
+        details.faq[open] summary::after{content:'−';}
+        details.faq .faq-r{padding:0 4px 12px;font-size:13px;line-height:1.6;color:#374151;}
         /* ====== VISUAL 2026-12 · vermelho Foster + amarelo obra ====== */
         :root{--obra:#FFC400;--laranja:#FF6A00;--roxo:#7C3AED;--azul:#2563EB;--fundo:#f3f4f7;--grad:linear-gradient(100deg,#E00000 0%,#FF3D00 55%,#FF6A00 100%);}
         header{background:var(--grad);border-bottom:3px solid var(--obra);box-shadow:0 4px 18px rgba(224,0,0,.35);}
@@ -464,6 +470,7 @@
         .btn-primary{background:var(--grad);border-radius:10px;box-shadow:0 6px 16px rgba(224,0,0,.28);transition:transform .1s,box-shadow .2s,filter .2s;}
         .btn-primary:hover{background:var(--grad);filter:brightness(1.07);box-shadow:0 8px 20px rgba(224,0,0,.35);}
         .btn-primary:active{transform:translateY(1px);}
+        .btn-primary.btn-wpp{background:#25D366;box-shadow:0 6px 16px rgba(37,211,102,.3);}
         .btn-dark{border-radius:10px;}
         .btn-outline{border-radius:10px;}
         .btn-outline:hover{border-color:var(--laranja);color:var(--vermelho);}
@@ -4593,6 +4600,7 @@ RENDER.conta = el => {
         ${cardTrocaConta()}
         ${cardLembretes()}
         <div class="card"><div class="card-title">💳 Plano</div>${plano}</div>
+        ${cardAjuda()}
         ${modoDemo ? '' : `<div class="card"><div class="card-title">👥 Equipe e acessos<button class="btn-sm btn-sm-dark" onclick="convidarEquipe()">+ Convidar</button></div>
             <p class="small muted" style="margin-bottom:8px;">Convide engenheiros, encarregados e clientes para usar as suas obras com o seu plano. Cada um entra com o próprio e-mail e só vê o que o papel permite.</p>
             <div id="equipeBox"><div class="small muted">Carregando…</div></div></div>`}
@@ -4628,6 +4636,26 @@ function cardLembretes() {
         <label class="check" style="margin-bottom:8px;"><input type="checkbox"${c.ativo && Notification.permission === 'granted' ? ' checked' : ''} onchange="ativarLembretes(this.checked)"> Receber lembretes neste aparelho</label>
         <div class="form-group" style="max-width:220px;"><label>Lembrar do RDO a partir de</label><select onchange="mudarHoraLembrete(this.value)">${[12, 14, 15, 16, 17, 18, 19, 20].map(h => `<option value="${h}"${c.hora === h ? ' selected' : ''}>${h}h (seg. a sex.)</option>`).join('')}</select></div>`}</div>`;
 }
+// ===== AJUDA: perguntas frequentes + suporte pelo WhatsApp =====
+const FAQ = [
+    ['Como eu começo?', 'Crie a conta: são 7 dias grátis com tudo liberado. Em <b>Conta</b>, cadastre o nome e o logo da empresa (saem nos PDFs). Depois, em <b>Obras</b>, toque em <b>+ Nova obra</b>. O cronograma padrão ou o orçamento montam as etapas para você.'],
+    ['Como faço o RDO por voz?', 'Na aba <b>RDO</b>, toque em <b>+ Novo registro do dia</b> e depois em <b>🎙️ Ditar o RDO</b>. Fale como foi o dia (até 3 minutos): equipe, serviços, materiais, clima e ocorrências. A IA preenche os campos; confira e toque em <b>Salvar</b>. A IA precisa de internet; o resto do RDO funciona sem.'],
+    ['Funciona sem internet?', 'Sim. RDO, fotos, chamada da equipe e estoque ficam salvos no celular e sobem sozinhos quando o sinal voltar. Só não limpe os dados do navegador nem desinstale o app antes de sincronizar (no topo, ☁️ quer dizer tudo salvo; 📴 ou ⏳ com um número mostra quanto ainda falta subir).'],
+    ['Como instalo no celular?', '<b>Android (Chrome):</b> menu ⋮ → <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.<br><b>iPhone (Safari):</b> botão Compartilhar → <b>Adicionar à Tela de Início</b>.<br>O ícone aparece como um app comum.'],
+    ['Como coloco a minha equipe e o cliente?', 'Em <b>Conta → Equipe e acessos → + Convidar</b>, escolha o papel: <b>engenheiro</b> (tudo, menos dados da empresa), <b>encarregado</b> (RDO, chamada, fotos, estoque e pedidos de compra) ou <b>cliente</b> (só acompanha). Cada um entra com o próprio e-mail.'],
+    ['Como mando o RDO para o cliente?', 'No card do RDO: <b>📲 PDF no WhatsApp</b> gera o PDF e abre o compartilhamento; <b>🔗 Link p/ aprovar</b> manda para o cliente aprovar e assinar pelo celular, sem login. Para ele acompanhar a obra inteira, use <b>👁️ Painel do cliente</b> no card da obra.'],
+    ['Como pago ou renovo o plano?', 'Em <b>Conta → Plano</b>, escolha o plano e pague com o Pix que aparece. O plano é liberado sozinho em segundos, sem enviar comprovante. Ele vale 1 mês e não renova sozinho: renove pelo mesmo botão (renovar antes do fim soma ao prazo).'],
+    ['E se o plano vencer?', 'Nada é apagado. Você continua consultando as obras e pode baixar PDFs e o backup. Para voltar a registrar, é só renovar.'],
+    ['Meus dados estão seguros?', 'Ficam na nuvem, com login, e cada empresa só enxerga as próprias obras. A equipe vê apenas o que o papel permite. Em <b>Conta → Backup</b> você baixa uma cópia completa quando quiser.'],
+    ['A IA substitui o responsável técnico?', '<b>Não.</b> A IA sugere textos e legendas para ganhar tempo. Quem confere, corrige e assina o RDO e os documentos é sempre o <b>responsável técnico</b> da obra.']
+];
+function cardAjuda() {
+    const msg = encodeURIComponent('Olá! Preciso de ajuda com o Foster Obras.' + (user && user.email ? '\nConta: ' + user.email : ''));
+    return `<div class="card"><div class="card-title">❓ Ajuda e perguntas frequentes</div>
+        ${FAQ.map(([q, r]) => `<details class="faq"><summary>${q}</summary><div class="faq-r">${r}</div></details>`).join('')}
+        <div class="alert alert-info" style="margin:12px 0 10px;">💬 <b>Suporte pelo WhatsApp</b>: segunda a sexta, das 8h às 18h. Respondemos em até 4 horas úteis.</div>
+        <a class="btn-primary btn-wpp" style="display:block;text-decoration:none;text-align:center;" target="_blank" rel="noopener" href="https://wa.me/${PIX.wpp}?text=${msg}">💬 FALAR COM O SUPORTE</a></div>`;
+}
 function renderContaMembro(el) {
     const e = espaco;
     el.innerHTML = `<div class="card"><div class="card-title">👥 Conta da equipe</div>
@@ -4638,6 +4666,7 @@ function renderContaMembro(el) {
             <div class="btn-row"><button class="btn-dark" onclick="trocarEspaco(${jsArg(user.id)})">↩️ Voltar para a minha conta</button><button class="btn-outline" style="color:var(--vermelho);border-color:#fecaca;" onclick="sairDaEquipe()">Sair desta equipe</button></div></div>
         ${cardTrocaConta()}
         ${cardLembretes()}
+        ${cardAjuda()}
         <div class="card"><div class="card-title">🔐 Acesso</div><p class="small muted" style="margin-bottom:10px;">Seu login: <b>${esc(user.email)}</b></p>
             <div class="btn-row"><button class="btn-outline" onclick="definirNovaSenha()">🔑 Alterar senha</button><button class="btn-outline" onclick="forcarSincronizacao()">🔄 Sincronizar agora</button></div></div>
         <div class="btn-row"><button class="btn-outline" onclick="abrirSobre()">ⓘ Sobre</button><a class="btn-outline" style="text-align:center;text-decoration:none;" href="privacidade.html" target="_blank" rel="noopener">🔒 Política de privacidade</a></div>
