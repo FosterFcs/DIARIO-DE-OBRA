@@ -625,6 +625,7 @@
         <button class="tab" data-aba="compras">🛒 Compras</button>
         <button class="tab" data-aba="fotos">📸 Fotos</button>
         <button class="tab" data-aba="orcamento">📝 Orçamento</button>
+        <button class="tab" data-aba="documentos">📎 Documentos</button>
         <button class="tab" data-aba="relatorio">📄 Relatórios</button>
         <button class="tab" data-aba="conta">⚙️ Conta</button>
     </nav>
@@ -646,6 +647,7 @@
     <section id="compras" class="tab-content"></section>
     <section id="fotos" class="tab-content"></section>
     <section id="orcamento" class="tab-content"></section>
+    <section id="documentos" class="tab-content"></section>
     <section id="relatorio" class="tab-content"></section>
     <section id="conta" class="tab-content"></section>
   </main>
@@ -895,7 +897,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && PILHA.leng
 const SUPABASE_URL = 'https://fvsdlpnvqfvjdxmfgbjx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VT3XEbInyTr2Eu-AuLnrqw_BOrA2jYy';
 const BUCKET_FOTOS = 'obra-fotos';
-const TABELAS = ['obras', 'rdos', 'despesas', 'etapas', 'funcionarios', 'presencas', 'materiais', 'movimentos', 'fotos', 'orcamentos', 'medicoes', 'perfil', 'checklists', 'modelos_check', 'dds', 'seguranca', 'compras'];
+const TABELAS = ['obras', 'rdos', 'despesas', 'etapas', 'funcionarios', 'presencas', 'materiais', 'movimentos', 'fotos', 'orcamentos', 'medicoes', 'perfil', 'checklists', 'modelos_check', 'dds', 'seguranca', 'compras', 'documentos'];
+const BUCKET_DOCS = 'obra-docs';
 let sb = null, user = null, conta = null, sessaoOffline = false;
 let CACHE = {}, FILA = [], modoDemo = false, sincronizando = false, bloqueioServidor = false;
 let obras = [], obraAtual = '', abaAtual = 'painel';
@@ -1838,7 +1841,7 @@ function registrarSW() {
 }
 
 // ===== NAVEGAÇÃO =====
-const ABAS_OBRA = ['rdo', 'financeiro', 'cronograma', 'medicao', 'qualidade', 'equipe', 'estoque', 'compras', 'fotos', 'orcamento', 'relatorio'];
+const ABAS_OBRA = ['rdo', 'financeiro', 'cronograma', 'medicao', 'qualidade', 'equipe', 'estoque', 'compras', 'fotos', 'orcamento', 'documentos', 'relatorio'];
 const RENDER = {};
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) irAba(b.dataset.aba); });
 function irAba(aba) {
@@ -2082,6 +2085,7 @@ async function excluirObra(id) {
             if (t === 'fotos' && r.path) apagarFotoArquivo(r.path);
             if (t === 'rdos') (r.fotos || []).forEach(f => apagarFotoArquivo(f.path));
             if (t === 'despesas' && r.comp_path) apagarFotoArquivo(r.comp_path);
+            if (t === 'documentos' && r.path) apagarDocArquivo(r.path);
             dbDelete(t, r.id);
         }
     }
@@ -3724,6 +3728,106 @@ function folhaPdf() {
 }
 
 // =====================================================================
+// DOCUMENTOS DA OBRA — contrato, ART, projetos, notas fiscais (PDF ou imagem)
+// =====================================================================
+const CATS_DOC = ['Contrato', 'ART / RRT', 'Projeto', 'Alvará / licença', 'Proposta / orçamento', 'Nota fiscal / recibo', 'Laudo / vistoria', 'Outro'];
+const TIPOS_DOC = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const MAX_DOC = 10 * 1024 * 1024;
+let _arqDoc = null;
+const iconeDoc = d => /pdf/.test(d.tipo || '') ? '📄' : '🖼️';
+const tamDoc = b => b >= 1048576 ? fmtN(b / 1048576, 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+RENDER.documentos = el => {
+    const docs = dbObra('documentos').sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')) || String(a.nome).localeCompare(String(b.nome)));
+    let h = `<div class="btn-row" style="margin:4px 0 12px;"><button class="btn-primary" onclick="enviarDocumento()">+ ANEXAR DOCUMENTO</button></div>`;
+    if (!docs.length) {
+        el.innerHTML = h + `<div class="empty"><div class="icon">📎</div><h3>Nenhum documento anexado</h3><p>Guarde aqui o contrato assinado, a ART, os projetos, o alvará e as notas fiscais da obra (PDF ou foto, até 10 MB cada). Só você e os engenheiros da equipe veem.</p></div>`;
+        return;
+    }
+    const cats = CATS_DOC.filter(c => docs.some(d => (d.cat || 'Outro') === c));
+    h += cats.map(c => `<div class="section-title">${esc(c)}</div>` + docs.filter(d => (d.cat || 'Outro') === c).map(d => `
+        <div class="item-card"><div class="item-topo"><div style="min-width:0;cursor:pointer;" onclick="abrirDocumento(${jsArg(d.id)})">
+            <div class="item-titulo">${iconeDoc(d)} ${esc(d.nome)}</div>
+            <div class="small muted">${d.data ? fmtDate(d.data) + ' · ' : ''}${esc(d.arquivo || '')}${d.tamanho ? ' · ' + tamDoc(d.tamanho) : ''}</div>
+            ${d.obs ? `<div class="small" style="margin-top:4px;">${esc(d.obs)}</div>` : ''}</div></div>
+            <div style="display:flex;gap:6px;"><button class="btn-sm btn-sm-green" style="flex:1" onclick="abrirDocumento(${jsArg(d.id)})">👁️ ABRIR</button>
+            <button class="btn-sm btn-sm-gray" onclick="editarDocumento(${jsArg(d.id)})" aria-label="Editar">✏️</button></div></div>`).join('')).join('');
+    el.innerHTML = h;
+};
+function escolherArqDoc(input) {
+    const f = input.files && input.files[0]; _arqDoc = null;
+    const info = $('docArqInfo');
+    if (!f) { if (info) info.textContent = ''; return; }
+    if (!TIPOS_DOC[f.type]) { alert('Formato não aceito. Envie PDF, JPG, PNG ou WebP.'); input.value = ''; return; }
+    if (f.size > MAX_DOC) { alert('Arquivo grande demais (' + tamDoc(f.size) + '). O limite é 10 MB.'); input.value = ''; return; }
+    _arqDoc = f;
+    if (info) info.textContent = '✅ ' + f.name + ' · ' + tamDoc(f.size);
+    const nome = $('ff_nome'); if (nome && !nome.value.trim()) nome.value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 120);
+}
+async function enviarDocumento() {
+    if (!podeGravar()) return;
+    if (!pode('documentos', 'gravar')) { semPermissao(); return; }
+    if (!navigator.onLine || sessaoOffline) { alert('Conecte-se à internet para anexar documentos.'); return; }
+    _arqDoc = null;
+    const v = await formulario({ titulo: '📎 Anexar documento', salvar: 'ENVIAR', valores: { cat: 'Contrato', data: hojeISO() }, campos: [
+        { id: 'arq', tipo: 'html', html: `<label>Arquivo *</label><button type="button" class="btn-outline" style="width:100%" onclick="$('arqDoc').click()">📂 Escolher PDF ou foto</button><input type="file" id="arqDoc" accept="application/pdf,image/jpeg,image/png,image/webp" hidden onchange="escolherArqDoc(this)"><div class="hint" id="docArqInfo"></div>` },
+        { id: 'nome', label: 'Nome do documento', req: true, maxlen: 120, placeholder: 'Ex: Contrato assinado — gov.br' },
+        { id: 'cat', label: 'Tipo', tipo: 'select', opcoes: CATS_DOC, linha: 'a' }, { id: 'data', label: 'Data', tipo: 'date', linha: 'a' },
+        { id: 'obs', label: 'Observações', tipo: 'textarea', altura: 50, maxlen: 500 }],
+        validar: () => _arqDoc ? null : 'Escolha o arquivo.' });
+    if (!v || !_arqDoc) return;
+    const f = _arqDoc, id = dbId(), path = donoId() + '/' + obraAtual + '/' + id + '.' + TIPOS_DOC[f.type];
+    mostrarToast('Enviando ' + f.name + '…', 8000);
+    const { error } = await sb.storage.from(BUCKET_DOCS).upload(path, f, { contentType: f.type, upsert: false });
+    if (error) { alert('Não foi possível enviar o arquivo: ' + (error.message || error)); return; }
+    const r = dbSave('documentos', { id, obra_id: obraAtual, nome: v.nome, cat: v.cat, data: v.data || hojeISO(), obs: v.obs || '', path, arquivo: f.name.slice(0, 160), tipo: f.type, tamanho: f.size });
+    _arqDoc = null;
+    if (!r) { apagarDocArquivo(path); return; }
+    renderAba(); mostrarToast('✅ Documento anexado.');
+}
+async function abrirDocumento(id) {
+    const d = dbUm('documentos', id); if (!d || !d.path) return;
+    if (modoDemo || !sb || !navigator.onLine) { alert('Conecte-se à internet para abrir o documento.'); return; }
+    const w = window.open('', '_blank');
+    const { data, error } = await sb.storage.from(BUCKET_DOCS).createSignedUrl(d.path, 600);
+    if (error || !data) { if (w) w.close(); alert('Não foi possível abrir o documento: ' + ((error && error.message) || 'tente de novo.')); return; }
+    if (w) w.location.href = data.signedUrl; else location.href = data.signedUrl;
+}
+async function editarDocumento(id) {
+    const d = dbUm('documentos', id); if (!d) return;
+    if (!podeGravar()) return;
+    const v = await formulario({ titulo: '✏️ ' + d.nome, valores: d, campos: [
+        { id: 'nome', label: 'Nome do documento', req: true, maxlen: 120 },
+        { id: 'cat', label: 'Tipo', tipo: 'select', opcoes: CATS_DOC, linha: 'a' }, { id: 'data', label: 'Data', tipo: 'date', linha: 'a' },
+        { id: 'obs', label: 'Observações', tipo: 'textarea', altura: 50, maxlen: 500 }],
+        excluir: pode('documentos', 'apagar') ? async () => {
+            if (!confirm(`Excluir o documento "${d.nome}"? O arquivo será apagado.`)) return false;
+            if (!dbDelete('documentos', d.id)) return false;
+            apagarDocArquivo(d.path); return true;
+        } : null });
+    if (!v) return;
+    if (!v.__excluido && !dbSave('documentos', Object.assign({}, d, { nome: v.nome, cat: v.cat, data: v.data, obs: v.obs || '' }))) return;
+    renderAba(); mostrarToast(v.__excluido ? 'Documento excluído.' : '✅ Documento atualizado.');
+}
+async function apagarDocArquivo(path) {
+    if (!path || modoDemo || !sb || !navigator.onLine) return;
+    try { await sb.storage.from(BUCKET_DOCS).remove([path]); } catch (e) {}
+}
+async function apagarPastaDocs(dono) {
+    try {
+        const { data: pastas } = await sb.storage.from(BUCKET_DOCS).list(dono, { limit: 1000 });
+        for (const p of pastas || []) {
+            const base = dono + '/' + p.name;
+            if (p.id) { await sb.storage.from(BUCKET_DOCS).remove([base]); continue; }
+            for (let i = 0; i < 50; i++) {
+                const { data } = await sb.storage.from(BUCKET_DOCS).list(base, { limit: 100 });
+                if (!data || !data.length) break;
+                await sb.storage.from(BUCKET_DOCS).remove(data.map(f => base + '/' + f.name));
+            }
+        }
+    } catch (e) {}
+}
+
+// =====================================================================
 // ESTOQUE / ALMOXARIFADO
 // =====================================================================
 const CATS_MAT = ['Cimento e argamassa', 'Areia e brita', 'Blocos e tijolos', 'Aço e ferragens', 'Madeira e formas', 'Elétrico', 'Hidráulico', 'Tintas e acabamento', 'Pisos e revestimentos', 'Impermeabilizantes', 'EPI e segurança', 'Ferramentas', 'Outros'];
@@ -4997,6 +5101,7 @@ async function excluirMinhaConta() {
             const { error: e2 } = await sb.storage.from(BUCKET_FOTOS).remove(data.map(f => user.id + '/' + f.name));
             if (e2) throw e2;
         }
+        await apagarPastaDocs(user.id);
         const { error } = await sb.rpc('obra_excluir_meus_dados');
         if (error) throw error;
     } catch (e) { alert('Não foi possível concluir a exclusão: ' + (e.message || e) + '\n\nTente de novo ou escreva para contato@engfoster.com.br.'); return; }
