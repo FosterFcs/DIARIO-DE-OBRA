@@ -3727,7 +3727,7 @@ function folhaPdf() {
 // ESTOQUE / ALMOXARIFADO
 // =====================================================================
 const CATS_MAT = ['Cimento e argamassa', 'Areia e brita', 'Blocos e tijolos', 'Aço e ferragens', 'Madeira e formas', 'Elétrico', 'Hidráulico', 'Tintas e acabamento', 'Pisos e revestimentos', 'Impermeabilizantes', 'EPI e segurança', 'Ferramentas', 'Outros'];
-const UNIDADES = ['un', 'sc', 'm³', 'm²', 'm', 'kg', 't', 'L', 'cx', 'barra', 'rolo', 'pç', 'lata', 'galão'];
+const UNIDADES = ['un', 'sc', 'm³', 'm²', 'm', 'kg', 't', 'L', 'cx', 'barra', 'rolo', 'pç', 'lata', 'galão', 'chapa', 'kit', 'pct', 'tubo', 'balde', 'vb'];
 function unid(m) { return String(m.unidade || 'un').split(' ')[0]; }
 RENDER.estoque = el => {
     const mats = dbObra('materiais').sort((a, b) => String(a.nome).localeCompare(String(b.nome))), movs = dbObra('movimentos').sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.criado_em || '').localeCompare(String(a.criado_em || '')));
@@ -3740,13 +3740,14 @@ RENDER.estoque = el => {
     h += baixos.map(m => `<div class="alerta-item vermelho" onclick="movimento('entrada',${jsArg(m.id)})">⚠️ <div style="flex:1;"><strong>${esc(m.nome)}</strong> — saldo ${fmtN(saldos[m.id])} ${esc(unid(m))} (mínimo ${fmtN(m.minimo)}). Toque para registrar entrada.</div></div>`).join('');
     if (baixos.length && pode('compras')) h += `<button class="btn-outline" style="width:100%;margin-top:6px;" onclick="pedidoDoEstoqueBaixo()">🛒 Fazer pedido de compra do que está abaixo do mínimo</button>`;
     h += `<div class="btn-row" style="margin:10px 0 12px;"><button class="btn-primary" style="flex:2" onclick="editarMaterial()">+ MATERIAL</button><button class="btn-dark btn-green" onclick="movimento('entrada')">📥 Entrada</button><button class="btn-dark" onclick="movimento('saida')">📤 Saída</button></div>`;
+    h += `<div class="btn-row" style="margin:-4px 0 12px;"><button class="btn-outline" style="flex:1" onclick="importarListaMateriais()">📋 Importar lista</button>${mats.some(m => n0(m.previsto) > 0) && pode('compras') ? '<button class="btn-outline" style="flex:1" onclick="pedidoDoPrevisto()">🛒 Comprar o previsto</button>' : ''}</div>`;
     h += `<div class="section-title">Estoque atual</div>`;
     if (!mats.length) h += '<div class="empty"><div class="icon">🧱</div><h3>Nenhum material cadastrado</h3><p>Cadastre os materiais com estoque mínimo para receber alerta antes de faltar na obra.</p></div>';
     h += mats.map(m => {
         const s = saldos[m.id], baixo = n0(m.minimo) > 0 && s <= n0(m.minimo);
         return `<div class="item-card" style="border-left-color:${baixo ? 'var(--vermelho)' : 'var(--verde)'}"><div class="item-topo"><div style="min-width:0;"><div class="item-titulo">${esc(m.nome)}</div>
             <div class="small muted">${esc(m.cat || '')}${m.forn ? ' · 🏪 ' + esc(m.forn) : ''}${m.preco ? ' · ' + brl(m.preco) + '/' + esc(unid(m)) : ''}</div></div>
-            <div><div class="mat-saldo ${baixo ? 'baixo' : ''}">${fmtN(s)}</div><div class="small muted" style="text-align:right;">${esc(unid(m))}${n0(m.minimo) ? ' · mín ' + fmtN(m.minimo) : ''}</div></div></div>
+            <div><div class="mat-saldo ${baixo ? 'baixo' : ''}">${fmtN(s)}</div><div class="small muted" style="text-align:right;">${esc(unid(m))}${n0(m.minimo) ? ' · mín ' + fmtN(m.minimo) : ''}${n0(m.previsto) ? ' · prev ' + fmtN(m.previsto) : ''}</div></div></div>
             <div style="display:flex;gap:6px;"><button class="btn-sm btn-sm-green" style="flex:1" onclick="movimento('entrada',${jsArg(m.id)})">📥 ENTRADA</button><button class="btn-sm btn-sm-red" style="flex:1" onclick="movimento('saida',${jsArg(m.id)})">📤 SAÍDA</button><button class="btn-sm btn-sm-gray" onclick="editarMaterial(${jsArg(m.id)})">✏️</button></div></div>`;
     }).join('');
     if (movs.length) {
@@ -3765,6 +3766,7 @@ async function editarMaterial(id) {
         campos: [{ id: 'nome', label: 'Material', req: true, placeholder: 'Ex: Cimento CP-II 50 kg', maxlen: 120 },
             { id: 'cat', label: 'Categoria', tipo: 'select', opcoes: CATS_MAT, linha: 'a' }, { id: 'unidade', label: 'Unidade', tipo: 'select', opcoes: UNIDADES, linha: 'a' },
             { id: 'minimo', label: 'Estoque mínimo (alerta)', tipo: 'number', min: 0, linha: 'b' }, { id: 'saldoInicial', label: 'Saldo inicial', tipo: 'number', min: 0, linha: 'b', hint: m ? 'Saldo antes da primeira movimentação registrada.' : '' },
+            { id: 'previsto', label: 'Qtd prevista (obra)', tipo: 'number', min: 0, linha: 'b' },
             { id: 'forn', label: 'Fornecedor principal', linha: 'c', maxlen: 120 }, { id: 'preco', label: 'Preço unitário (R$)', tipo: 'number', min: 0, step: '0.01', linha: 'c' },
             { id: 'obs', label: 'Observações', tipo: 'textarea', altura: 50 }],
         excluir: m ? async () => {
@@ -3776,6 +3778,88 @@ async function editarMaterial(id) {
     if (!v) return;
     if (!v.__excluido && !dbSave('materiais', Object.assign({}, m || { obra_id: obraAtual }, v))) return;
     renderAba(); mostrarToast(v.__excluido ? 'Material excluído.' : '✅ Material salvo!');
+}
+// ---- Importar lista de materiais (CSV ou linhas coladas do Excel) ----
+const UNID_IMPORT = [[/^(sc|saco)/i, 'sc'], [/^(cx|caixa)/i, 'cx'], [/^lata/i, 'lata'], [/^gal/i, 'galão'], [/^barra/i, 'barra'], [/^rolo/i, 'rolo'], [/^(pct|pacote)/i, 'pct'], [/^(p[çc]|pe[çc]a)/i, 'pç'], [/^m[³3]/i, 'm³'], [/^m[²2]/i, 'm²'], [/^(ml|m)$/i, 'm'], [/^kg/i, 'kg'], [/^t$/i, 't'], [/^(l|litro)/i, 'L'], [/^chapa/i, 'chapa'], [/^kit/i, 'kit'], [/^tubo/i, 'tubo'], [/^balde/i, 'balde'], [/^(vb|verba)/i, 'vb'], [/^(un|und|unid|pt|ponto)/i, 'un']];
+function unidImport(u) { u = String(u || '').trim(); for (const [re, v] of UNID_IMPORT) if (re.test(u)) return v; return u ? u.split(' ')[0].slice(0, 10) : 'un'; }
+const CAT_IMPORT = [[/disco|broca/i, 'Ferramentas'], [/intertravado/i, 'Pisos e revestimentos'], [/impermeab|tela de poli/i, 'Impermeabilizantes'], [/el[ée]tric|exaustor|cabo |eletroduto|disjuntor|tomada|interruptor|quadro de distrib|dps|condulete|caixas? 4/i, 'Elétrico'], [/hidr[áa]ul|pvc|esgoto|ralo|registro|sif[ãa]o|flex[íi]ve|v[áa]lvula|veda-rosca/i, 'Hidráulico'], [/tinta|selador|verniz|esmalte|massa acr|cimento queimado|lixa|rolos? de pintura|pinc[ée]|thinner|aguarr/i, 'Tintas e acabamento'], [/cimento|argamassa|\bcal\b|chapisco|autonivel|regulariza|concreto/i, 'Cimento e argamassa'], [/areia|brita|aterro/i, 'Areia e brita'], [/piso|porcelanato|revestimento|rodap|rodabase|vin[íi]lico|intertravado|mattone|rejunte|nivelador|espa[çc]ador/i, 'Pisos e revestimentos'], [/bloco|tijolo|drywall|cimentícia|placa ciment|basecoat/i, 'Blocos e tijolos'], [/a[çc]o |tela soldada|vergalh|treli|montante|guia 48|perfis?|cantoneira|m[ãa]o-francesa/i, 'Aço e ferragens'], [/madeira|forma|escora/i, 'Madeira e formas']];
+function catImport(...txt) { const s = txt.filter(Boolean).join(' '); for (const [re, c] of CAT_IMPORT) if (re.test(s)) return c; return 'Outros'; }
+// divide texto em linhas/colunas (; ou tab), respeitando campos entre aspas com ; e "" dentro
+function splitCsv(txt) {
+    const out = []; let lin = [], cel = '', q = false; const t = String(txt || '');
+    for (let i = 0; i < t.length; i++) {
+        const ch = t[i];
+        if (q) { if (ch === '"') { if (t[i + 1] === '"') { cel += '"'; i++; } else q = false; } else cel += ch; continue; }
+        if (ch === '"' && cel.trim() === '') { q = true; cel = ''; }
+        else if (ch === ';' || ch === '\t') { lin.push(cel.trim()); cel = ''; }
+        else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; lin.push(cel.trim()); out.push(lin); lin = []; cel = ''; }
+        else cel += ch;
+    }
+    if (cel !== '' || lin.length) { lin.push(cel.trim()); out.push(lin); }
+    return out;
+}
+function lerListaMateriais(txt) {
+    const linhas = splitCsv(txt).filter(c => c.some(Boolean));
+    if (!linhas.length) return [];
+    const h = linhas[0].map(c => c.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''));
+    let mapa = null;
+    if (h.some(c => /^(material|descri|nome|item)/.test(c)) && h.some(c => /^(qtd|quant)/.test(c))) {
+        const ix = re => h.findIndex(c => re.test(c));
+        mapa = { nome: ix(/^(material|descri|nome|item)/), un: ix(/^(un|unid)/), qtd: ix(/^(qtd|quant)/), grupo: ix(/^(grupo|categ|etapa|disciplina)/), pav: ix(/^(pav|local|ambiente)/), obs: ix(/^(crit|obs)/) };
+        linhas.shift();
+    }
+    const col = (c, i) => (i >= 0 ? c[i] || '' : '');
+    return linhas.map(c => {
+        if (mapa) return { nome: col(c, mapa.nome), un: col(c, mapa.un), qtd: num(col(c, mapa.qtd)), grupo: col(c, mapa.grupo), pav: col(c, mapa.pav), obs: col(c, mapa.obs) };
+        if (c.length >= 3) return { nome: c[0], un: c[1], qtd: num(c[2]), obs: c.slice(3).filter(Boolean).join(' · ') };
+        return { nome: c[0], un: 'un', qtd: num(c[1]) };
+    }).filter(r => r.nome && r.qtd != null && r.qtd >= 0);
+}
+function lerArqListaMat(input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    if (f.size > 2e6) { alert('Arquivo muito grande (máximo 2 MB).'); input.value = ''; return; }
+    const rd = new FileReader();
+    rd.onload = () => { const t = $('ff_txt'); if (t) { t.value = String(rd.result).replace(/^﻿/, ''); t.dispatchEvent(new Event('input', { bubbles: true })); } mostrarToast('📂 ' + f.name + ' carregado. Confira e toque em IMPORTAR.'); };
+    rd.readAsText(f, 'utf-8'); input.value = '';
+}
+async function importarListaMateriais() {
+    if (!podeGravar()) return;
+    if (!pode('materiais', 'gravar')) { semPermissao(); return; }
+    const v = await formulario({ titulo: '📋 Importar lista de materiais', salvar: 'IMPORTAR', campos: [
+        { id: 'arq', tipo: 'html', html: `<button type="button" class="btn-outline" style="width:100%" onclick="$('arqListaMat').click()">📂 Escolher arquivo CSV</button><input type="file" id="arqListaMat" accept=".csv,.txt,text/csv,text/plain" hidden onchange="lerArqListaMat(this)">` },
+        { id: 'txt', label: 'Ou cole as linhas da planilha', tipo: 'textarea', req: true, altura: 170, maxlen: 300000, placeholder: 'Material ⇥ Unid ⇥ Qtd ⇥ Observação' },
+        { id: 'info', tipo: 'html', html: '<div class="hint">Aceita CSV (separado por ponto e vírgula) ou linhas copiadas do Excel. Com cabeçalho, as colunas são reconhecidas pelo nome: material, unidade, quantidade, grupo, pavimento e critério. Sem cabeçalho: Material · Unid · Qtd · Observação.<br>A quantidade entra como <b>previsto</b> do material; o saldo continua vindo das entradas e saídas. Material com o mesmo nome é atualizado, não duplicado.</div>' }] });
+    if (!v) return;
+    const lista = lerListaMateriais(v.txt);
+    if (!lista.length) { alert('Nenhuma linha válida encontrada. Confira se há as colunas material, unidade e quantidade.'); return; }
+    if (lista.length > 500) { alert('Máximo de 500 materiais por importação.'); return; }
+    const exist = Object.fromEntries(dbObra('materiais').map(m => [String(m.nome).toLowerCase(), m]));
+    let novos = 0, atual = 0; const nesta = {};
+    for (const r of lista) {
+        const unOrig = String(r.un || '').trim(), u = unidImport(unOrig);
+        const extra = /\s/.test(unOrig) && unOrig.toLowerCase() !== u.toLowerCase() ? ` (${unOrig})` : '';
+        const nome = (String(r.nome).trim() + extra).slice(0, 120);
+        const obs = [r.pav, r.obs].filter(Boolean).join(' · ').slice(0, 4000);
+        const k = nome.toLowerCase(), m = exist[k];
+        if (m && nesta[k]) { const s = dbSave('materiais', Object.assign({}, m, { previsto: Math.round((n0(m.previsto) + r.qtd) * 1000) / 1000, obs: [m.obs, obs].filter(Boolean).join(' | ').slice(0, 4000) })); if (s) exist[k] = s; continue; }
+        if (m) { const s = dbSave('materiais', Object.assign({}, m, { previsto: r.qtd, obs: m.obs || obs })); if (s) { exist[k] = s; nesta[k] = 1; atual++; } continue; }
+        const cat = catImport(r.nome) !== 'Outros' ? catImport(r.nome) : catImport(r.grupo);
+        const novo = dbSave('materiais', { obra_id: obraAtual, nome, cat, unidade: u, previsto: r.qtd, minimo: 0, saldoInicial: 0, obs });
+        if (!novo) break;
+        exist[k] = novo; nesta[k] = 1; novos++;
+    }
+    renderAba(); mostrarToast(`✅ ${novos} material(is) importado(s)${atual ? ` e ${atual} atualizado(s)` : ''}.`, 3500);
+}
+function pedidoDoPrevisto() {
+    const movs = dbObra('movimentos');
+    const itens = dbObra('materiais').filter(m => n0(m.previsto) > 0).sort((a, b) => String(a.nome).localeCompare(String(b.nome))).map(m => {
+        const entrou = n0(m.saldoInicial) + movs.filter(x => x.mat_id === m.id && x.tipo === 'entrada').reduce((s, x) => s + n0(x.qtd), 0);
+        const falta = Math.round((n0(m.previsto) - entrou) * 1000) / 1000;
+        return falta > 0 ? { id: dbId(), desc: m.nome, unid: unid(m), mat_id: m.id, qtd: falta } : null;
+    }).filter(Boolean);
+    if (!itens.length) { alert('Todo o material previsto já deu entrada no estoque.'); return; }
+    if (abaAtual !== 'compras') irAba('compras');
+    editarCompra(null, itens);
 }
 async function movimento(tipo, matId) {
     if (!podeGravar()) return;
