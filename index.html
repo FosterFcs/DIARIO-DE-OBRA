@@ -1899,12 +1899,15 @@ const ST_OBRA = { andamento: ['Em andamento', 'badge-andamento'], planejamento: 
 let filtroObras = { texto: '', status: '' };
 
 function resumoFinanceiro(obraId) {
-    const l = dbObra('despesas', obraId);
+    const l = dbObra('despesas', obraId), ob = dbUm('obras', obraId), contrato = ob ? n0(ob.orcamento) : 0;
     const desp = l.filter(d => d.tipo !== 'receita'), rec = l.filter(d => d.tipo === 'receita');
     const soma = (arr, f) => arr.filter(f || (() => true)).reduce((s, d) => s + n0(d.valor), 0);
     return {
         gasto: soma(desp), pago: soma(desp, d => d.status !== 'pendente'), aPagar: soma(desp, d => d.status === 'pendente'),
-        recebido: soma(rec, d => d.status !== 'pendente'), aReceber: soma(rec, d => d.status === 'pendente'), receitas: soma(rec)
+        recebido: soma(rec, d => d.status !== 'pendente'), aReceber: soma(rec, d => d.status === 'pendente'), receitas: soma(rec),
+        // saldo do contrato: valor da obra − o que já entrou (sinal, medições, aportes). Sem valor de contrato, vale o que está lançado como pendente.
+        contrato, faltaReceber: contrato > 0 ? Math.max(0, contrato - soma(rec, d => d.status !== 'pendente')) : soma(rec, d => d.status === 'pendente'),
+        pctRecebido: contrato > 0 ? Math.min(100, soma(rec, d => d.status !== 'pendente') / contrato * 100) : null
     };
 }
 function saldoMaterial(m, movs) {
@@ -1958,13 +1961,17 @@ RENDER.painel = el => {
     const ativas = obras.filter(o => o.status === 'andamento').length;
     const rdosHoje = dbGet('rdos').filter(r => r.data === hoje).length;
     const aPagar = dbGet('despesas').filter(d => d.tipo !== 'receita' && d.status === 'pendente').reduce((s, d) => s + n0(d.valor), 0);
+    const recMes = dbGet('despesas').filter(d => d.tipo === 'receita' && d.status !== 'pendente' && String(d.data).startsWith(hoje.slice(0, 7))).reduce((s, d) => s + n0(d.valor), 0);
+    const aReceber = obras.filter(o => o.status !== 'concluida').reduce((s, o) => s + resumoFinanceiro(o.id).faltaReceber, 0);
     const e = estadoConta();
     const limiteTxt = e.limite ? ` (${obras.length}/${e.limite} do plano)` : '';
-    let h = `<div class="stats-row quatro" style="margin-top:4px;">
+    let h = `<div class="stats-row" style="margin-top:4px;">
         <div class="stat-card"><div class="stat-num">${ativas}</div><div class="stat-label">Obras ativas</div></div>
         <div class="stat-card"><div class="stat-num">${rdosHoje}</div><div class="stat-label">RDOs hoje</div></div>
-        <div class="stat-card"><div class="stat-num menor">${brl(aPagar)}</div><div class="stat-label">A pagar</div></div>
-        <div class="stat-card"><div class="stat-num" style="color:${alertas.length ? 'var(--amarelo)' : 'var(--verde)'}">${alertas.length}</div><div class="stat-label">Alertas</div></div></div>`;
+        <div class="stat-card"><div class="stat-num" style="color:${alertas.length ? 'var(--amarelo)' : 'var(--verde)'}">${alertas.length}</div><div class="stat-label">Alertas</div></div>
+        <div class="stat-card"><div class="stat-num menor" style="color:var(--verde)">${brl(recMes)}</div><div class="stat-label">Recebido no mês</div></div>
+        <div class="stat-card"><div class="stat-num menor" style="color:var(--azul)">${brl(aReceber)}</div><div class="stat-label">A receber dos clientes</div></div>
+        <div class="stat-card"><div class="stat-num menor">${brl(aPagar)}</div><div class="stat-label">A pagar</div></div></div>`;
     if (alertas.length) {
         h += `<div class="card"><div class="card-title">⚠️ Pontos de atenção</div>` +
             alertas.slice(0, 12).map(a => `<div class="alerta-item ${a.c}" onclick="${a.sub ? `subQual='${a.sub}';` : ''}irObra(${jsArg(a.o.id)},${jsArg(a.aba)})"><div style="flex:1;">${esc(a.t)}<div class="small" style="opacity:.8;margin-top:2px;">${esc(a.o.nome)}</div></div><span>›</span></div>`).join('') +
@@ -1996,6 +2003,9 @@ function renderListaObras() {
                 <span>Avanço físico: <strong>${fmtN(av, 1)}%</strong></span>
                 <span>${pg != null ? `Gasto: <strong style="color:${pg > 100 ? 'var(--vermelho)' : pg > 85 ? 'var(--amarelo)' : 'var(--verde)'}">${pg}%</strong> do orçamento` : `Gasto: <strong>${brl(fin.gasto)}</strong>`}</span>
             </div>
+            ${fin.recebido || fin.faltaReceber ? `<div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--cinza);margin-top:3px;">
+                <span>💵 Recebido: <strong style="color:var(--verde)">${brl(fin.recebido)}</strong>${fin.pctRecebido != null ? ` (${fmtN(fin.pctRecebido, 0)}%)` : ''}</span>
+                <span>Falta receber: <strong style="color:var(--azul)">${brl(fin.faltaReceber)}</strong></span></div>` : ''}
             <div class="obra-atalhos">
                 <button class="btn-sm btn-sm-red" onclick="irObra(${jsArg(o.id)},'rdo')">📋 RDO</button>
                 <button class="btn-sm btn-sm-dark" onclick="irObra(${jsArg(o.id)},'financeiro')">💰 FIN.</button>
@@ -2120,6 +2130,8 @@ function verObra(id) {
             <div class="mini">Total de despesas<strong>${brl(fin.gasto)}</strong></div>
             <div class="mini">Recebido do cliente<strong style="color:var(--verde)">${brl(fin.recebido)}</strong></div>
             <div class="mini">Saldo de caixa<strong style="color:${fin.recebido - fin.pago < 0 ? 'var(--vermelho)' : 'var(--verde)'}">${brl(fin.recebido - fin.pago)}</strong></div>
+            <div class="mini">Falta receber${orc ? ' do contrato' : ''}<strong style="color:var(--azul)">${brl(fin.faltaReceber)}</strong></div>
+            <div class="mini">A pagar<strong>${brl(fin.aPagar)}</strong></div>
         </div>
         <div class="section-title">Registros</div>
         <div class="grid2 small">
@@ -2946,11 +2958,13 @@ RENDER.financeiro = el => {
         <div class="stat-card" style="border-top-color:var(--amarelo)"><div class="stat-num menor" style="color:var(--grafite)">${brl(fin.gasto)}</div><div class="stat-label">Total despesas</div></div>
         <div class="stat-card" style="border-top-color:${orc - fin.gasto >= 0 ? 'var(--verde)' : 'var(--vermelho)'}"><div class="stat-num menor" style="color:${orc - fin.gasto >= 0 ? 'var(--verde)' : 'var(--vermelho)'}">${orc ? brl(Math.abs(orc - fin.gasto)) : '—'}</div><div class="stat-label">${orc - fin.gasto >= 0 ? 'Saldo do orçamento' : 'Estouro'}</div></div>
         <div class="stat-card" style="border-top-color:var(--verde)"><div class="stat-num menor" style="color:var(--verde)">${brl(fin.recebido)}</div><div class="stat-label">Recebido</div></div>
-        <div class="stat-card" style="border-top-color:var(--azul)"><div class="stat-num menor" style="color:var(--azul)">${brl(fin.aReceber)}</div><div class="stat-label">A receber</div></div>
+        <div class="stat-card" style="border-top-color:var(--azul)"><div class="stat-num menor" style="color:var(--azul)">${brl(fin.faltaReceber)}</div><div class="stat-label">${orc ? 'Falta receber do contrato' : 'A receber'}</div></div>
         <div class="stat-card"><div class="stat-num menor">${brl(fin.aPagar)}</div><div class="stat-label">A pagar</div></div></div>`;
     h += `<div class="card"><div class="small muted">Orçado × realizado — <strong style="color:${perc > 100 ? 'var(--vermelho)' : perc > 85 ? 'var(--amarelo)' : 'var(--verde)'}">${orc ? perc + '% do orçamento utilizado' : 'informe o orçamento na obra para comparar'}</strong></div>
         <div class="barra-comp"><div class="${perc > 100 ? 'estouro' : perc > 85 ? 'alerta' : ''}" style="width:${Math.min(perc, 100)}%;">${orc ? perc + '%' : ''}</div></div>
-        <div class="small" style="margin:6px 0 10px;">💼 Saldo de caixa da obra (recebido − pago): <strong style="color:${caixa < 0 ? 'var(--vermelho)' : 'var(--verde)'}">${brl(caixa)}</strong></div>
+        <div class="small" style="margin:6px 0 4px;">💼 Saldo de caixa da obra (recebido − pago): <strong style="color:${caixa < 0 ? 'var(--vermelho)' : 'var(--verde)'}">${brl(caixa)}</strong></div>
+        ${orc ? `<div class="small" style="margin:8px 0 4px;">💵 Recebido do contrato: <strong style="color:var(--verde)">${fmtN(fin.pctRecebido, 1)}%</strong> — ${brl(fin.recebido)} de ${brl(orc)}${fin.aReceber ? ` · ${brl(fin.aReceber)} já lançado como a receber` : ''}</div>
+        <div class="barra-comp" style="margin-bottom:10px;"><div style="width:${Math.min(100, fin.pctRecebido)}%;background:var(--verde);">${fin.pctRecebido >= 8 ? fmtN(fin.pctRecebido, 0) + '%' : ''}</div></div>` : '<div style="height:6px;"></div>'}
         <div class="grid2">${Object.entries(CATS_DESP).map(([k, l]) => { const v = todos.filter(d => d.tipo !== 'receita' && (CATS_DESP[d.cat] ? d.cat : 'outros') === k).reduce((s, d) => s + n0(d.valor), 0); return v ? `<div class="mini">${l}<strong>${brl(v)}</strong></div>` : ''; }).join('')}</div></div>`;
     // previsto × realizado por etapa
     const etapas = dbObra('etapas').filter(e => n0(e.custo) > 0 || todos.some(d => d.etapa_id === e.id));
@@ -4485,7 +4499,7 @@ async function gerarRelatorio() {
         h += `<div class="doc-sec">Financeiro — lançamentos do período</div><table class="doc-tab"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Situação</th><th class="n">Valor (R$)</th></tr></thead><tbody>${lanc.map(d => `<tr><td>${fmtDate(d.data)}</td><td>${esc(d.desc)}${d.forn ? '<br><span style="color:#666">' + esc(d.forn) + (d.nf ? ' · ' + esc(d.nf) : '') + '</span>' : ''}</td><td>${esc(nomeCat(d).replace(/^\S+\s/, ''))}</td><td>${d.status === 'pendente' ? (d.tipo === 'receita' ? 'A receber' : 'A pagar') : 'Pago'}</td><td class="n" style="color:${d.tipo === 'receita' ? '#166534' : 'inherit'}">${d.tipo === 'receita' ? '+' : ''}${fmt(d.valor)}</td></tr>`).join('') || '<tr><td colspan="5" style="color:#666">Sem lançamentos no período.</td></tr>'}</tbody>
             <tfoot><tr><td colspan="4">Despesas no período</td><td class="n">${fmt(sDesp)}</td></tr><tr><td colspan="4">Receitas no período</td><td class="n">${fmt(sRec)}</td></tr></tfoot></table>
             <div class="doc-grid" style="grid-template-columns:repeat(3,1fr);margin-top:6px;"><div><b>Orçamento da obra</b>${orc ? brl(orc) : '—'}</div><div><b>Despesas acumuladas</b>${brl(fin.gasto)}</div><div><b>Saldo do orçamento</b>${orc ? brl(orc - fin.gasto) : '—'}</div>
-            <div><b>Recebido acumulado</b>${brl(fin.recebido)}</div><div><b>A receber</b>${brl(fin.aReceber)}</div><div><b>A pagar</b>${brl(fin.aPagar)}</div></div>`;
+            <div><b>Recebido acumulado</b>${brl(fin.recebido)}${fin.pctRecebido != null ? ` (${fmtN(fin.pctRecebido, 1)}% do contrato)` : ''}</div><div><b>${fin.contrato ? 'Falta receber do contrato' : 'A receber'}</b>${brl(fin.faltaReceber)}</div><div><b>A pagar</b>${brl(fin.aPagar)}</div></div>`;
     }
     if (sec.includes('medicao')) {
         const meds = dbObra('medicoes').sort((a, b) => n0(a.numero) - n0(b.numero)), oo = carregarOrc();
