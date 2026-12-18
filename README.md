@@ -18,6 +18,7 @@ PWA (arquivo único) para engenheiros, arquitetos e construtoras. Publicado em *
 - **Lembretes** — RDO do dia pendente e alertas urgentes no celular (com o app instalado ou aberto).
 - **Equipe** (aba Conta) — o titular convida engenheiro, encarregado ou cliente por e-mail, para todas ou algumas obras. O plano que vale é o do titular.
 - **Compras** — pedido de compra (inclusive pelo encarregado, ou direto do que está abaixo do estoque mínimo), até 3 cotações com mapa de cotação em PDF, pedido de preço e ordem de compra pelo WhatsApp, aprovação pelo titular/engenheiro (justificativa se não for o menor preço) e recebimento com entrada no estoque e despesa no financeiro.
+- **Contratos** — empreiteiros e fornecedores: valor, prazo, aditivos, medições (por valor ou %), retenção e saldo. A medição lança a despesa a pagar (`contrato_id`); o pago é lido do Financeiro. Boletim e extrato em PDF. Só titular e engenheiro acessam.
 - **Painel do cliente** (`painel.html`) — link só de leitura por obra (sem login): avanço realizado × previsto, cronograma, diários e fotos. Sem financeiro. Gerado no card da obra; pode ser trocado ou desligado.
 - **PDF no WhatsApp** — botão em todo documento (RDO, relatórios, mapa de cotação, propostas): gera o PDF no aparelho (html2pdf) e abre o compartilhamento do celular; no computador, baixa o arquivo.
 - **Legenda das fotos com IA** — no RDO (uma legenda por foto, sai no PDF, no link de aprovação e no painel) e na aba Fotos.
@@ -41,6 +42,7 @@ PWA (arquivo único) para engenheiros, arquitetos e construtoras. Publicado em *
   - `functions/obra-ia` — Edge Function da IA (Groq: Whisper + Llama + modelo de visão para a legenda das fotos; o secret opcional `VISION_MODEL` troca o modelo de visão), exige login e plano ativo da conta aberta.
   - `functions/obra-painel` — Edge Function pública do painel do cliente (`--no-verify-jwt`): lê `obra_painel_ver` e assina os links das fotos.
   - `2026-12-02-compras-painel.sql` — tipo `compras` (encarregado lê e lança), `obra_painel_links`, `obra_painel_link`, `obra_painel_ver`.
+  - `2026-12-17-contratos.sql` — tipo `contratos`.
 - `comparativo.html` — página de venda: Foster Obras × ERPs de construção.
   - `2026-11-18b-rdo-integridade.sql` — gatilho `obra_registros_guarda` (autoria, hora do servidor, selo, trava, cancelamento, histórico), `obra_links`, `obra_rdo_verificar`.
 

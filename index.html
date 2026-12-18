@@ -623,6 +623,7 @@
         <button class="tab" data-aba="equipe">👷 Equipe</button>
         <button class="tab" data-aba="estoque">🧱 Estoque</button>
         <button class="tab" data-aba="compras">🛒 Compras</button>
+        <button class="tab" data-aba="contratos">🤝 Contratos</button>
         <button class="tab" data-aba="fotos">📸 Fotos</button>
         <button class="tab" data-aba="orcamento">📝 Orçamento</button>
         <button class="tab" data-aba="documentos">📎 Documentos</button>
@@ -645,6 +646,7 @@
     <section id="equipe" class="tab-content"></section>
     <section id="estoque" class="tab-content"></section>
     <section id="compras" class="tab-content"></section>
+    <section id="contratos" class="tab-content"></section>
     <section id="fotos" class="tab-content"></section>
     <section id="orcamento" class="tab-content"></section>
     <section id="documentos" class="tab-content"></section>
@@ -823,7 +825,7 @@
 // FOSTER OBRAS — núcleo: utilidades, dados (nuvem + aparelho), fotos,
 // assinatura, formulários, documentos para impressão e navegação.
 // =====================================================================
-const VERSAO_APP = '4.1 · 25/11/2026';
+const VERSAO_APP = '4.2 · 17/12/2026';
 
 // ===== UTILIDADES =====
 const $ = id => document.getElementById(id);
@@ -897,7 +899,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && PILHA.leng
 const SUPABASE_URL = 'https://fvsdlpnvqfvjdxmfgbjx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VT3XEbInyTr2Eu-AuLnrqw_BOrA2jYy';
 const BUCKET_FOTOS = 'obra-fotos';
-const TABELAS = ['obras', 'rdos', 'despesas', 'etapas', 'funcionarios', 'presencas', 'materiais', 'movimentos', 'fotos', 'orcamentos', 'medicoes', 'perfil', 'checklists', 'modelos_check', 'dds', 'seguranca', 'compras', 'documentos'];
+const TABELAS = ['obras', 'rdos', 'despesas', 'etapas', 'funcionarios', 'presencas', 'materiais', 'movimentos', 'fotos', 'orcamentos', 'medicoes', 'perfil', 'checklists', 'modelos_check', 'dds', 'seguranca', 'compras', 'documentos', 'contratos'];
 const BUCKET_DOCS = 'obra-docs';
 let sb = null, user = null, conta = null, sessaoOffline = false;
 let CACHE = {}, FILA = [], modoDemo = false, sincronizando = false, bloqueioServidor = false;
@@ -1336,7 +1338,7 @@ function formulario(cfg) {
         html += `<button type="button" class="btn-outline" onclick="fecharModal('modalForm')">Cancelar</button></div>`;
         const f = $('formCorpo'); f.innerHTML = html;
         f.onsubmit = e => { e.preventDefault(); formSalvar(); return false; };
-        f.oninput = f.onchange = () => { formVisibilidade(); if (cfg.aoMudar) cfg.aoMudar(formValores(), f); };
+        f.oninput = f.onchange = () => { formVisibilidade(); if (form && cfg.aoMudar) cfg.aoMudar(formValores(), f); };
         if (cfg.excluir) $('formExcluir').onclick = async () => { if (await cfg.excluir()) { const r = form.ok; form = null; fecharModal('modalForm'); r({ __excluido: true }); } };
         formVisibilidade();
         abrirModal('modalForm');
@@ -1375,7 +1377,7 @@ function formValores() {
         const el = $('ff_' + c.id); if (!el) return;
         if (c.tipo === 'checkbox') out[c.id] = el.checked;
         else if (c.tipo === 'checks') out[c.id] = [...el.querySelectorAll('input:checked')].map(i => i.value);
-        else if (c.tipo === 'number') out[c.id] = num(el.value);
+        else if (c.tipo === 'number') out[c.id] = num(c.moeda && /^\d{1,3}(\.\d{3})+$/.test(el.value.trim()) ? el.value.replace(/\./g, '') : el.value); // moeda: "15.000" = quinze mil
         else out[c.id] = (el.value || '').trim();
     });
     return out;
@@ -1479,6 +1481,7 @@ const RECURSOS = [
     ['🧱', 'Estoque', 'Baixa automática pelo RDO e alerta de estoque mínimo'],
     ['📸', 'Fotos com GPS e legenda por IA', 'Data, hora e localização gravadas em cada foto, e a IA sugere a legenda'],
     ['🛒', 'Compras', 'Pedido no canteiro, cotação com 3 fornecedores, aprovação e entrada automática no estoque'],
+    ['🤝', 'Contratos', 'Empreiteiros e fornecedores com medição, aditivo, retenção e saldo, ligados ao financeiro'],
     ['👁️', 'Painel do cliente', 'Link para o dono da obra acompanhar avanço, RDOs e fotos, sem login'],
     ['📲', 'PDF no WhatsApp', 'RDO, relatórios e propostas em PDF enviados com um toque'],
     ['📴', 'Funciona offline', 'Registre sem sinal no canteiro: sincroniza quando voltar'],
@@ -1841,7 +1844,7 @@ function registrarSW() {
 }
 
 // ===== NAVEGAÇÃO =====
-const ABAS_OBRA = ['rdo', 'financeiro', 'cronograma', 'medicao', 'qualidade', 'equipe', 'estoque', 'compras', 'fotos', 'orcamento', 'documentos', 'relatorio'];
+const ABAS_OBRA = ['rdo', 'financeiro', 'cronograma', 'medicao', 'qualidade', 'equipe', 'estoque', 'compras', 'contratos', 'fotos', 'orcamento', 'documentos', 'relatorio'];
 const RENDER = {};
 $('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) irAba(b.dataset.aba); });
 function irAba(aba) {
@@ -1930,6 +1933,12 @@ function calcularAlertas() {
         });
         const movs = dbObra('movimentos', o.id);
         dbObra('materiais', o.id).filter(m => n0(m.minimo) > 0 && saldoMaterial(m, movs) <= n0(m.minimo)).forEach(m => lista.push({ c: 'amarelo', t: `🧱 Estoque baixo: ${m.nome} (${fmtN(saldoMaterial(m, movs))} ${unid(m)})`, o, aba: 'estoque' }));
+        const despsCt = dbObra('despesas', o.id);
+        dbObra('contratos', o.id).filter(c => c.status !== 'encerrado').forEach(c => {
+            const r = resumoContrato(c, despsCt); if (!r.fim || r.saldo <= 0) return;
+            if (r.fim < hoje) lista.push({ c: 'vermelho', t: `🤝 Prazo vencido: ${c.contratado} (${fmtDate(r.fim)}), com ${brl(r.saldo)} a medir`, o, aba: 'contratos' });
+            else if (r.fim <= em7) lista.push({ c: 'amarelo', t: `🤝 Contrato termina em ${fmtDate(r.fim)}: ${c.contratado}, com ${brl(r.saldo)} a medir`, o, aba: 'contratos' });
+        });
         if (o.orcamento && resumoFinanceiro(o.id).gasto > n0(o.orcamento)) lista.push({ c: 'vermelho', t: `📉 Gastos acima do orçamento da obra`, o, aba: 'financeiro' });
         if (o.status === 'andamento' && dow >= 1 && dow <= 5 && new Date().getHours() >= configLembrete().hora && !dbObra('rdos', o.id).some(r => r.data === hoje)) lista.push({ c: 'azul', t: `📋 RDO de hoje ainda não registrado`, o, aba: 'rdo' });
         // RDOs: ressalva do cliente e aprovação demorando
@@ -2950,7 +2959,7 @@ const classeCat = d => d.tipo === 'receita' ? 'cat-receita' : 'cat-' + (CATS_DES
 let filtroFin = { mes: '', tipo: '', cat: '' }, formArquivo = null;
 
 RENDER.financeiro = el => {
-    const o = obraAtualObj(), fin = resumoFinanceiro(o.id), orc = n0(o.orcamento);
+    const o = obraAtualObj(), fin = resumoFinanceiro(o.id), orc = n0(o.orcamento), ct = resumoContratos(o.id), compr = cent(fin.gasto + ct.aMedir + ct.retido);
     const todos = dbObra('despesas').sort((a, b) => String(b.data).localeCompare(String(a.data)));
     const perc = orc > 0 ? Math.round(fin.gasto / orc * 100) : 0, caixa = fin.recebido - fin.pago;
     let h = `<div class="stats-row">
@@ -2963,6 +2972,7 @@ RENDER.financeiro = el => {
     h += `<div class="card"><div class="small muted">Orçado × realizado — <strong style="color:${perc > 100 ? 'var(--vermelho)' : perc > 85 ? 'var(--amarelo)' : 'var(--verde)'}">${orc ? perc + '% do orçamento utilizado' : 'informe o orçamento na obra para comparar'}</strong></div>
         <div class="barra-comp"><div class="${perc > 100 ? 'estouro' : perc > 85 ? 'alerta' : ''}" style="width:${Math.min(perc, 100)}%;">${orc ? perc + '%' : ''}</div></div>
         <div class="small" style="margin:6px 0 4px;">💼 Saldo de caixa da obra (recebido − pago): <strong style="color:${caixa < 0 ? 'var(--vermelho)' : 'var(--verde)'}">${brl(caixa)}</strong></div>
+        ${ct.aMedir + ct.retido > 0 ? `<div class="small" style="margin:8px 0 4px;">🤝 Despesas + contratos a medir e retenções: <strong style="color:${orc && compr > orc ? 'var(--vermelho)' : 'inherit'}">${brl(compr)}</strong>${orc ? ` (${fmtN(compr / orc * 100, 0)}% do orçamento)` : ''} · <a href="#" onclick="irAba('contratos');return false;">ver contratos</a></div>` : ''}
         ${orc ? `<div class="small" style="margin:8px 0 4px;">💵 Recebido do contrato: <strong style="color:var(--verde)">${fmtN(fin.pctRecebido, 1)}%</strong> — ${brl(fin.recebido)} de ${brl(orc)}${fin.aReceber ? ` · ${brl(fin.aReceber)} já lançado como a receber` : ''}</div>
         <div class="barra-comp" style="margin-bottom:10px;"><div style="width:${Math.min(100, fin.pctRecebido)}%;background:var(--verde);">${fin.pctRecebido >= 8 ? fmtN(fin.pctRecebido, 0) + '%' : ''}</div></div>` : '<div style="height:6px;"></div>'}
         <div class="grid2">${Object.entries(CATS_DESP).map(([k, l]) => { const v = todos.filter(d => d.tipo !== 'receita' && (CATS_DESP[d.cat] ? d.cat : 'outros') === k).reduce((s, d) => s + n0(d.valor), 0); return v ? `<div class="mini">${l}<strong>${brl(v)}</strong></div>` : ''; }).join('')}</div></div>`;
@@ -2986,7 +2996,7 @@ RENDER.financeiro = el => {
         const rec = d.tipo === 'receita', pend = d.status === 'pendente', venc = pend && d.venc && d.venc < hoje;
         return `<div class="linha" style="${pend ? 'border-left:3px solid ' + (venc ? 'var(--vermelho)' : 'var(--amarelo)') : ''}"><div class="info">
             <span class="cat ${classeCat(d)}">${esc(nomeCat(d))}</span><span style="font-size:12px;font-weight:600;">${esc(d.desc)}</span>
-            <div class="small muted" style="margin-top:2px;">${fmtDate(d.data)}${d.forn ? ' · ' + esc(d.forn) : ''}${d.nf ? ' · ' + esc(d.nf) : ''}${d.pag ? ' · ' + esc(d.pag) : ''}${d.mov_id ? ' · 🧱 estoque' : ''}${d.med_id ? ' · 📏 medição' : ''}</div>
+            <div class="small muted" style="margin-top:2px;">${fmtDate(d.data)}${d.forn ? ' · ' + esc(d.forn) : ''}${d.nf ? ' · ' + esc(d.nf) : ''}${d.pag ? ' · ' + esc(d.pag) : ''}${d.mov_id ? ' · 🧱 estoque' : ''}${d.med_id ? ' · 📏 medição' : ''}${d.contrato_id ? ' · 🤝 contrato' : ''}</div>
             ${pend ? `<div class="small" style="color:${venc ? 'var(--vermelho)' : 'var(--amarelo)'};font-weight:600;">${rec ? 'A receber' : 'A pagar'}${d.venc ? ' · vence ' + fmtDate(d.venc) : ''}${venc ? ' · VENCIDO' : ''}</div>` : ''}</div>
             <div style="text-align:right;"><div class="valor" style="color:${rec ? 'var(--verde)' : 'inherit'}">${rec ? '+' : ''}${brl(d.valor)}</div>
             <div class="acoes" style="justify-content:flex-end;">${pend ? `<button class="btn-icon" title="Marcar como ${rec ? 'recebido' : 'pago'}" onclick="baixarLanc(${jsArg(d.id)})">✅</button>` : ''}${d.comp_path ? `<button class="btn-icon" title="Comprovante" onclick="verFotoPath(${jsArg(d.comp_path)})">🧾</button>` : ''}<button class="btn-icon" title="Editar" onclick="lancamento(${jsArg(d.id)})">✏️</button></div></div></div>`;
@@ -4276,6 +4286,236 @@ async function cancelarCompra(id) {
 }
 
 // =====================================================================
+// CONTRATOS — empreiteiros e fornecedores: valor, aditivos, medições, retenção e saldo
+// Cada medição vira despesa no Financeiro (contrato_id); o que foi pago é lido de lá.
+// =====================================================================
+const TIPOS_CT = { empreiteiro: ['👷 Empreiteiro / mão de obra', 'mao'], servico: ['🔧 Serviço especializado', 'servico'], locacao: ['⚙️ Locação de equipamento', 'equip'], fornecedor: ['🧱 Fornecimento de material', 'material'] };
+const MOTIVOS_CT = ['Serviço concluído', 'Rescisão amigável', 'Rescisão por descumprimento', 'Outro'];
+let filtroContratos = 'ativo';
+const numCt = c => 'CT-' + String(c.numero || 0).padStart(3, '0');
+const numMedCt = m => 'nº ' + String(m.numero || 0).padStart(2, '0');
+const cent = v => Math.round(n0(v) * 100) / 100;
+const comSinal = v => (v < 0 ? '− ' : '+ ') + brl(Math.abs(v));
+function resumoContrato(c, desps) {
+    desps = (desps || dbGet('despesas')).filter(d => d.contrato_id === c.id);
+    const soma = (l, k) => cent((l || []).reduce((s, x) => s + n0(x[k]), 0));
+    const aditivos = soma(c.aditivos, 'valor'), dias = soma(c.aditivos, 'dias'), valor = cent(n0(c.valor) + aditivos);
+    const medido = soma(c.medicoes, 'valor'), retido = cent(soma(c.medicoes, 'retencao') - soma(c.liberacoes, 'valor'));
+    return {
+        aditivos, dias, valor, medido, retido, saldo: cent(valor - medido), pct: valor > 0 ? medido / valor * 100 : 0,
+        pago: soma(desps.filter(d => d.status !== 'pendente'), 'valor'), aPagar: soma(desps.filter(d => d.status === 'pendente'), 'valor'),
+        fim: c.fim ? addDias(c.fim, dias) : ''
+    };
+}
+// o que a obra ainda deve em contratos e que não está nas despesas: saldo a medir + retenções
+function resumoContratos(obraId) {
+    const desps = dbObra('despesas', obraId), out = { qtd: 0, valor: 0, aMedir: 0, retido: 0, aPagar: 0 };
+    dbObra('contratos', obraId).forEach(c => {
+        const r = resumoContrato(c, desps);
+        if (c.status !== 'encerrado') { out.qtd++; out.valor += r.valor; out.aMedir += r.saldo; }
+        out.retido += r.retido; out.aPagar += r.aPagar;
+    });
+    ['valor', 'aMedir', 'retido', 'aPagar'].forEach(k => { out[k] = cent(out[k]); });
+    return out;
+}
+RENDER.contratos = el => {
+    const desps = dbObra('despesas'), t = resumoContratos(obraAtual);
+    const todos = dbObra('contratos').sort((a, b) => n0(b.numero) - n0(a.numero));
+    let h = `<div class="stats-row quatro">
+        <div class="stat-card"><div class="stat-num menor">${brl(t.valor)}</div><div class="stat-label">Contratado (${t.qtd} ativo${t.qtd === 1 ? '' : 's'})</div></div>
+        <div class="stat-card" style="border-top-color:var(--azul)"><div class="stat-num menor" style="color:var(--azul)">${brl(t.aMedir)}</div><div class="stat-label">Saldo a medir</div></div>
+        <div class="stat-card" style="border-top-color:var(--amarelo)"><div class="stat-num menor" style="color:var(--grafite)">${brl(t.aPagar)}</div><div class="stat-label">Medido a pagar</div></div>
+        <div class="stat-card"><div class="stat-num menor" style="color:var(--grafite)">${brl(t.retido)}</div><div class="stat-label">Retenção guardada</div></div></div>
+        <div class="btn-row" style="margin:10px 0 12px;"><button class="btn-primary" onclick="editarContrato()">+ NOVO CONTRATO</button></div>`;
+    if (todos.length) h += `<div class="filtros"><select aria-label="Filtrar contratos" onchange="filtroContratos=this.value;renderAba()">${[['ativo', 'Ativos'], ['encerrado', 'Encerrados'], ['todos', 'Todos']].map(([v, l]) => `<option value="${v}"${v === filtroContratos ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`;
+    const lista = todos.filter(c => filtroContratos === 'todos' || (c.status === 'encerrado' ? 'encerrado' : 'ativo') === filtroContratos);
+    if (todos.length) h += `<div class="section-title">Contratos (${lista.length})</div>`;
+    if (!lista.length) h += `<div class="empty"><div class="icon">🤝</div><h3>Nenhum contrato ${todos.length ? 'neste filtro' : 'cadastrado'}</h3><p>Cadastre o que foi combinado com empreiteiros e fornecedores. A cada medição o app desconta do saldo, guarda a retenção e lança o valor a pagar no financeiro.</p></div>`;
+    el.innerHTML = h + lista.map(c => cardContrato(c, desps)).join('');
+};
+function situacaoMedCt(m, desps) {
+    if (!m.desp_id) return ['fora do financeiro', 'var(--cinza)'];
+    const d = desps.find(x => x.id === m.desp_id);
+    if (!d) return ['lançamento excluído do financeiro', 'var(--vermelho)', true];
+    return d.status === 'pendente' ? ['a pagar' + (d.venc ? ' em ' + fmtDate(d.venc) : ''), d.venc && d.venc < hojeISO() ? 'var(--vermelho)' : '#92400e'] : ['pago', 'var(--verde)'];
+}
+function cardContrato(c, desps) {
+    const r = resumoContrato(c, desps), id = jsArg(c.id), enc = c.status === 'encerrado', hoje = hojeISO(), grava = pode('contratos'), b = [];
+    const restam = r.fim ? diasEntre(hoje, r.fim) : null, venc = !enc && restam != null && restam < 0 && r.saldo > 0;
+    if (!enc && grava) {
+        if (r.saldo > 0) b.push(`<button class="btn-sm btn-sm-red" onclick="medirContrato(${id})">📏 Medir</button>`);
+        b.push(`<button class="btn-sm btn-sm-gray" onclick="aditivoContrato(${id})">➕ Aditivo</button>`);
+    }
+    if (r.retido > 0 && grava) b.push(`<button class="btn-sm btn-sm-green" onclick="liberarRetencao(${id})">🔓 Liberar retenção</button>`);
+    b.push(`<button class="btn-sm btn-sm-dark" onclick="pdfContrato(${id})">📄 Extrato</button>`);
+    if (grava) b.push(enc ? `<button class="btn-sm btn-sm-gray" onclick="reabrirContrato(${id})">↩️ Reabrir</button>` : `<button class="btn-sm btn-sm-gray" onclick="encerrarContrato(${id})">🏁 Encerrar</button><button class="btn-sm btn-sm-gray" onclick="editarContrato(${id})" aria-label="Editar contrato">✏️</button>`);
+    const meds = (c.medicoes || []).slice().reverse(), ads = c.aditivos || [], libs = c.liberacoes || [];
+    const hist = meds.map((m, i) => { const [st, cor, falta] = situacaoMedCt(m, desps);
+            return `<div class="linha" style="padding:8px 10px;margin-bottom:6px;"><div class="info"><strong style="font-size:12px;">📏 Medição ${numMedCt(m)}</strong> <span class="small muted">${fmtDate(m.data)}</span>${m.desc ? `<div class="small">${esc(m.desc)}</div>` : ''}<div class="small" style="color:${cor};font-weight:600;">${st}${falta && grava ? ` <a href="#" onclick="relancarMedicaoCt(${id},${jsArg(m.id)});return false;">lançar de novo</a>` : ''}</div></div>
+                <div style="text-align:right;"><div class="valor">${brl(m.valor)}</div>${m.retencao ? `<div class="small muted">retido ${brl(m.retencao)}</div>` : ''}<div class="acoes" style="justify-content:flex-end;"><button class="btn-icon" title="Boletim de medição" aria-label="Boletim de medição" onclick="pdfMedicaoCt(${id},${jsArg(m.id)})">📄</button>${!i && !enc && grava ? `<button class="btn-icon" title="Excluir a última medição" aria-label="Excluir a última medição" onclick="excluirMedicaoCt(${id})">🗑️</button>` : ''}</div></div></div>`; }).join('') +
+        libs.map(l => { const [st, cor] = situacaoMedCt(l, desps); return `<div class="linha" style="padding:8px 10px;margin-bottom:6px;"><div class="info"><strong style="font-size:12px;">🔓 Retenção liberada</strong> <span class="small muted">${fmtDate(l.data)}</span><div class="small" style="color:${cor};font-weight:600;">${st}</div></div><div class="valor">${brl(l.valor)}</div></div>`; }).join('') +
+        ads.map((a, i) => `<div class="linha" style="padding:8px 10px;margin-bottom:6px;"><div class="info"><strong style="font-size:12px;">➕ ${i + 1}º aditivo</strong> <span class="small muted">${fmtDate(a.data)}</span><div class="small">${esc(a.motivo)}</div></div><div style="text-align:right;">${a.valor ? `<div class="valor">${comSinal(a.valor)}</div>` : ''}${a.dias ? `<div class="small muted">${a.dias > 0 ? '+' : '−'}${Math.abs(a.dias)} dia(s)</div>` : ''}${i === ads.length - 1 && !enc && grava ? `<button class="btn-icon" title="Excluir o último aditivo" aria-label="Excluir o último aditivo" onclick="excluirAditivoCt(${id})">🗑️</button>` : ''}</div></div>`).join('');
+    const et = c.etapa_id && dbUm('etapas', c.etapa_id);
+    return `<div class="item-card" style="border-left-color:${enc ? '#bbb' : venc ? 'var(--vermelho)' : 'var(--azul)'}">
+        <div class="item-topo"><div style="min-width:0;"><div class="item-titulo">🤝 ${esc(c.contratado)}</div>
+        <div class="small muted">${esc(numCt(c))} · ${esc((TIPOS_CT[c.tipo] || TIPOS_CT.servico)[0])}${et ? ' · ' + esc(et.nome) : ''}</div></div><span class="badge ${enc ? 'badge-cinza' : 'badge-azul'}">${enc ? 'Encerrado' : 'Ativo'}</span></div>
+        <div style="font-size:12px;line-height:1.5;">${nl2br(c.objeto)}</div>
+        <div class="small" style="margin-top:4px;color:${venc ? 'var(--vermelho)' : 'inherit'};">📅 ${fmtDate(c.inicio)} → ${fmtDate(r.fim)}${!enc && restam != null ? ` · ${restam < 0 ? `prazo vencido há ${-restam} dia(s)` : `${restam} dia(s) restantes`}` : ''}</div>
+        <div class="prog-bar" style="margin:8px 0 4px;"><div class="prog-fill ${r.pct >= 100 ? 'verde' : ''}" style="width:${clamp(r.pct, 0, 100)}%"></div></div>
+        <div class="small muted">${fmtN(r.pct, 1)}% medido</div>
+        <div class="grid2" style="margin-top:8px;"><div class="mini">Valor atual${r.aditivos ? ' (com aditivos)' : ''}<strong>${brl(r.valor)}</strong></div><div class="mini">Saldo a medir<strong style="color:var(--azul)">${brl(r.saldo)}</strong></div>
+            <div class="mini">Pago<strong style="color:var(--verde)">${brl(r.pago)}</strong></div><div class="mini">A pagar<strong>${brl(r.aPagar)}</strong></div>${r.retido ? `<div class="mini">Retenção guardada<strong>${brl(r.retido)}</strong></div>` : ''}</div>
+        ${c.encerrado ? `<div class="small" style="margin-top:6px;">🏁 Encerrado em ${fmtDate(c.encerrado.data)} — ${esc(c.encerrado.motivo)}${c.encerrado.obs ? ': ' + esc(c.encerrado.obs) : ''}</div>` : ''}
+        ${hist ? `<details style="margin-top:8px;"><summary class="small" style="cursor:pointer;font-weight:600;padding:6px 0;">Histórico: ${meds.length} medição(ões)${ads.length ? ` · ${ads.length} aditivo(s)` : ''}</summary>${hist}</details>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;border-top:1px solid var(--borda);padding-top:8px;">${b.join('')}</div></div>`;
+}
+async function editarContrato(id) {
+    const c = id ? dbUm('contratos', id) : null; if (id && !c) return;
+    if (!podeGravar()) return;
+    if (!pode('contratos')) { semPermissao(); return; }
+    const etapas = dbObra('etapas'), r = c ? resumoContrato(c) : null;
+    const v = await formulario({ titulo: c ? '✏️ ' + numCt(c) : '🤝 Novo contrato', valores: c || { tipo: 'empreiteiro', inicio: hojeISO(), ret_pct: 0 },
+        campos: [{ id: 'contratado', label: 'Empreiteiro / fornecedor', req: true, maxlen: 120 },
+            { id: 'doc', label: 'CPF / CNPJ', maxlen: 20, linha: 'a' }, { id: 'tel', label: 'WhatsApp', tipo: 'tel', maxlen: 20, linha: 'a' },
+            { id: 'tipo', label: 'Tipo', tipo: 'select', opcoes: Object.entries(TIPOS_CT).map(([k, x]) => [k, x[0]]) },
+            { id: 'objeto', label: 'O que foi contratado', tipo: 'textarea', req: true, maxlen: 1500, placeholder: 'Ex: Mão de obra de alvenaria do térreo e superior, com chapisco' },
+            { id: 'valor', label: 'Valor contratado (R$)', tipo: 'number', moeda: true, req: true, min: 0.01, linha: 'b' }, { id: 'ret_pct', label: 'Retenção (%)', tipo: 'number', min: 0, max: 100, linha: 'b' },
+            { id: 'dica', tipo: 'html', html: '<div class="hint">Retenção é a parte que você segura de cada medição e libera no fim do serviço. Deixe 0 se não combinou.</div>' },
+            { id: 'inicio', label: 'Início', tipo: 'date', linha: 'c' }, { id: 'fim', label: 'Término combinado', tipo: 'date', linha: 'c' },
+            ...(etapas.length ? [{ id: 'etapa_id', label: 'Etapa da obra', tipo: 'select', opcoes: [['', '— nenhuma —']].concat(etapas.map(e => [e.id, e.nome])) }] : []),
+            { id: 'cond', label: 'Condição de pagamento', maxlen: 200, placeholder: 'Ex: medição quinzenal, pagamento em 5 dias' },
+            { id: 'obs', label: 'Observações', tipo: 'textarea', altura: 50, maxlen: 1000 }],
+        validar: x => x.inicio && x.fim && x.fim < x.inicio ? 'O término não pode ser antes do início.' : r && cent(x.valor + r.aditivos) < r.medido ? `Já foram medidos ${brl(r.medido)}. O valor do contrato não pode ficar abaixo disso.` : null,
+        excluir: c && pode('contratos', 'apagar') ? async () => {
+            if ((c.medicoes || []).length) { alert('Este contrato já tem medições. Para guardar o histórico, use "Encerrar".'); return false; }
+            return confirm(`Excluir o contrato ${numCt(c)} com ${c.contratado}?`) && dbDelete('contratos', c.id);
+        } : null });
+    if (!v) return;
+    if (v.__excluido) { renderAba(); mostrarToast('Contrato excluído.'); return; }
+    delete v.dica; v.valor = cent(v.valor); v.ret_pct = n0(v.ret_pct);
+    const numero = c ? c.numero : dbObra('contratos').reduce((m, x) => Math.max(m, n0(x.numero)), 0) + 1;
+    if (!dbSave('contratos', Object.assign({ obra_id: obraAtual, numero, status: 'ativo', aditivos: [], medicoes: [], liberacoes: [] }, c || {}, v))) return;
+    if (!c) filtroContratos = 'ativo';
+    renderAba(); mostrarToast('✅ Contrato salvo.');
+}
+// despesa ligada ao contrato; devolve o id ou null
+function despesaContrato(c, desc, valor, data, pago, venc, nf) {
+    const d = dbSave('despesas', { obra_id: c.obra_id, tipo: 'despesa', cat: (TIPOS_CT[c.tipo] || TIPOS_CT.servico)[1], desc: `${numCt(c)} — ${desc}`, valor: cent(valor), data, status: pago ? 'pago' : 'pendente', venc: pago ? null : (venc || data), forn: c.contratado, nf: nf || null, etapa_id: c.etapa_id || '', contrato_id: c.id });
+    return d ? d.id : null;
+}
+const camposPagamentoCt = [{ id: 'fin', label: 'Lançar a pagar no financeiro', tipo: 'checkbox', hint: 'Desmarque só se este valor já foi lançado antes.' },
+    { id: 'pago', label: 'Já foi pago', tipo: 'checkbox', se: x => x.fin }, { id: 'venc', label: 'Vencimento', tipo: 'date', se: x => x.fin && !x.pago }, { id: 'nf', label: 'Nota fiscal / recibo', maxlen: 60 }];
+async function medirContrato(id) {
+    const c = dbUm('contratos', id); if (!c || !podeGravar()) return;
+    const r = resumoContrato(c), base = x => cent(x.modo === 'pct' ? r.valor * n0(x.pct) / 100 : x.valor), ret = x => cent(base(x) * n0(x.ret) / 100);
+    const v = await formulario({ titulo: `📏 Medir ${numCt(c)}`, salvar: 'SALVAR MEDIÇÃO', valores: { data: hojeISO(), modo: 'valor', ret: n0(c.ret_pct), fin: true, venc: addDias(hojeISO(), 7) },
+        campos: [{ id: 'info', tipo: 'html', html: `<div class="alert alert-info">Saldo a medir: <b>${brl(r.saldo)}</b> de ${brl(r.valor)}</div>` },
+            { id: 'data', label: 'Data da medição', tipo: 'date', req: true, linha: 'a' }, { id: 'modo', label: 'Medir por', tipo: 'select', opcoes: [['valor', 'Valor (R$)'], ['pct', '% do contrato']], linha: 'a' },
+            { id: 'valor', label: 'Valor desta medição (R$)', tipo: 'number', moeda: true, req: true, min: 0.01, se: x => x.modo !== 'pct' },
+            { id: 'pct', label: '% executado nesta medição', tipo: 'number', req: true, min: 0.01, max: 100, se: x => x.modo === 'pct' },
+            { id: 'ret', label: 'Retenção (%)', tipo: 'number', min: 0, max: 100 },
+            { id: 'calc', tipo: 'html', html: '<div class="mini" id="ctCalc" aria-live="polite">Informe quanto foi executado.</div>' },
+            { id: 'desc', label: 'Serviços medidos', tipo: 'textarea', altura: 50, maxlen: 1000 }, ...camposPagamentoCt],
+        aoMudar: x => { const e = $('ctCalc'); if (e) e.innerHTML = base(x) > 0 ? `Medição ${brl(base(x))} − retenção ${brl(ret(x))}<strong>A pagar: ${brl(base(x) - ret(x))}</strong>` : 'Informe quanto foi executado.'; },
+        validar: x => base(x) <= 0 ? 'Informe o valor da medição.' : base(x) > r.saldo ? `A medição (${brl(base(x))}) passa do saldo do contrato (${brl(r.saldo)}). Se o serviço aumentou, registre um aditivo antes.` : null });
+    if (!v) return;
+    const valor = base(v), retencao = ret(v), liquido = cent(valor - retencao), numero = (c.medicoes || []).reduce((m, x) => Math.max(m, n0(x.numero)), 0) + 1;
+    const m = { id: dbId(), numero, data: v.data, valor, ret_pct: n0(v.ret), retencao, desc: v.desc || '', nf: v.nf || '', desp_id: null };
+    if (v.fin && liquido > 0) { m.desp_id = despesaContrato(c, `medição ${numMedCt(m)}`, liquido, v.data, v.pago, v.venc, v.nf); if (!m.desp_id) return; }
+    c.medicoes = (c.medicoes || []).concat(m);
+    if (dbSave('contratos', c)) { renderAba(); mostrarToast(`✅ Medição salva.${m.desp_id ? ' Lançada no financeiro.' : ''}`, 3500); }
+}
+function relancarMedicaoCt(id, medId) {
+    const c = dbUm('contratos', id), m = c && (c.medicoes || []).find(x => x.id === medId); if (!m || !podeGravar()) return;
+    if (!confirm(`Lançar ${brl(m.valor - m.retencao)} a pagar no financeiro de novo?`)) return;
+    const desp = despesaContrato(c, `medição ${numMedCt(m)}`, m.valor - m.retencao, hojeISO(), false, hojeISO(), m.nf); if (!desp) return;
+    c.medicoes = c.medicoes.map(x => x.id === medId ? Object.assign({}, x, { desp_id: desp }) : x);
+    if (dbSave('contratos', c)) { renderAba(); mostrarToast('✅ Lançado no financeiro.'); }
+}
+function excluirMedicaoCt(id) {
+    const c = dbUm('contratos', id), m = c && (c.medicoes || []).slice(-1)[0]; if (!m || !podeGravar()) return;
+    const d = m.desp_id && dbUm('despesas', m.desp_id);
+    if (d && d.status !== 'pendente') { alert('Esta medição já foi paga. Para excluir, apague antes o pagamento no Financeiro.'); return; }
+    if (cent(resumoContrato(c).retido - m.retencao) < 0) { alert('A retenção desta medição já foi liberada. Ela não pode ser excluída.'); return; }
+    if (!confirm(`Excluir a medição ${numMedCt(m)} (${brl(m.valor)})?${d ? '\nO valor a pagar ligado a ela também sai do financeiro.' : ''}`)) return;
+    if (d && !dbDelete('despesas', d.id)) return;
+    c.medicoes = c.medicoes.slice(0, -1);
+    if (dbSave('contratos', c)) { renderAba(); mostrarToast('Medição excluída.'); }
+}
+async function aditivoContrato(id) {
+    const c = dbUm('contratos', id); if (!c || !podeGravar()) return;
+    const r = resumoContrato(c), sinal = x => x.efeito === 'menos' ? -1 : 1;
+    const v = await formulario({ titulo: `➕ Aditivo do ${numCt(c)}`, salvar: 'SALVAR ADITIVO', valores: { data: hojeISO(), efeito: 'mais' },
+        campos: [{ id: 'info', tipo: 'html', html: `<div class="alert alert-info">Valor atual: <b>${brl(r.valor)}</b>${r.fim ? ` · término em <b>${fmtDate(r.fim)}</b>` : ''}</div>` },
+            { id: 'data', label: 'Data', tipo: 'date', req: true, linha: 'a' }, { id: 'efeito', label: 'O aditivo', tipo: 'select', opcoes: [['mais', 'Aumenta'], ['menos', 'Reduz']], linha: 'a' },
+            { id: 'valor', label: 'Valor (R$)', tipo: 'number', moeda: true, min: 0, linha: 'b' }, { id: 'dias', label: 'Prazo (dias)', tipo: 'number', min: 0, linha: 'b' },
+            { id: 'motivo', label: 'Motivo', req: true, maxlen: 300, placeholder: 'Ex: inclusão do muro dos fundos' }],
+        validar: x => !n0(x.valor) && !n0(x.dias) ? 'Informe o valor, o prazo ou os dois.' : n0(x.dias) % 1 ? 'Informe o prazo em dias inteiros.' : n0(x.dias) && !c.fim ? 'Informe antes o término combinado no contrato.' : cent(r.valor + sinal(x) * n0(x.valor)) < r.medido ? `Já foram medidos ${brl(r.medido)}. O contrato não pode ficar abaixo disso.` : null });
+    if (!v) return;
+    c.aditivos = (c.aditivos || []).concat({ id: dbId(), data: v.data, valor: cent(sinal(v) * n0(v.valor)), dias: sinal(v) * n0(v.dias), motivo: v.motivo });
+    if (dbSave('contratos', c)) { renderAba(); mostrarToast('✅ Aditivo registrado.'); }
+}
+function excluirAditivoCt(id) {
+    const c = dbUm('contratos', id), a = c && (c.aditivos || []).slice(-1)[0]; if (!a || !podeGravar()) return;
+    const r = resumoContrato(c);
+    if (cent(r.valor - a.valor) < r.medido) { alert(`Sem este aditivo, o contrato ficaria abaixo do que já foi medido (${brl(r.medido)}).`); return; }
+    if (!confirm('Excluir o último aditivo?')) return;
+    c.aditivos = c.aditivos.slice(0, -1);
+    if (dbSave('contratos', c)) renderAba();
+}
+async function liberarRetencao(id) {
+    const c = dbUm('contratos', id); if (!c || !podeGravar()) return;
+    const r = resumoContrato(c);
+    const v = await formulario({ titulo: '🔓 Liberar retenção', salvar: 'LIBERAR', valores: { data: hojeISO(), valor: r.retido, fin: true, venc: hojeISO() },
+        campos: [{ id: 'data', label: 'Data', tipo: 'date', req: true, linha: 'a' }, { id: 'valor', label: 'Valor (R$)', tipo: 'number', moeda: true, req: true, min: 0.01, linha: 'a' }, ...camposPagamentoCt],
+        validar: x => cent(x.valor) > r.retido ? `A retenção guardada é de ${brl(r.retido)}.` : null });
+    if (!v) return;
+    const l = { id: dbId(), data: v.data, valor: cent(v.valor), desp_id: null };
+    if (v.fin) { l.desp_id = despesaContrato(c, 'retenção liberada', l.valor, v.data, v.pago, v.venc, v.nf); if (!l.desp_id) return; }
+    c.liberacoes = (c.liberacoes || []).concat(l);
+    if (dbSave('contratos', c)) { renderAba(); mostrarToast('✅ Retenção liberada.'); }
+}
+async function encerrarContrato(id) {
+    const c = dbUm('contratos', id); if (!c || !podeGravar()) return;
+    const r = resumoContrato(c), avisos = [r.saldo > 0 ? `${brl(r.saldo)} ainda não medidos deixam de contar como compromisso da obra` : '', r.aPagar > 0 ? `${brl(r.aPagar)} continuam a pagar no financeiro` : '', r.retido > 0 ? `${brl(r.retido)} de retenção continuam guardados até você liberar` : ''].filter(Boolean);
+    const v = await formulario({ titulo: `🏁 Encerrar ${numCt(c)}`, salvar: 'ENCERRAR CONTRATO', valores: { data: hojeISO() },
+        campos: [...(avisos.length ? [{ id: 'info', tipo: 'html', html: `<div class="alert alert-warn">${avisos.join('.<br>')}.</div>` }] : []),
+            { id: 'data', label: 'Data', tipo: 'date', req: true, linha: 'a' }, { id: 'motivo', label: 'Motivo', tipo: 'select', opcoes: MOTIVOS_CT, linha: 'a' }, { id: 'obs', label: 'Observações', maxlen: 300 }] });
+    if (!v) return;
+    Object.assign(c, { status: 'encerrado', encerrado: { data: v.data, motivo: v.motivo, obs: v.obs || '' } });
+    if (dbSave('contratos', c)) { renderAba(); mostrarToast('🏁 Contrato encerrado.'); }
+}
+function reabrirContrato(id) {
+    const c = dbUm('contratos', id); if (!c || !podeGravar() || !confirm(`Reabrir o contrato ${numCt(c)}?`)) return;
+    c.status = 'ativo'; delete c.encerrado;
+    if (dbSave('contratos', c)) renderAba();
+}
+function docDadosCt(c, r) {
+    return `<div class="doc-sec">Contrato ${esc(numCt(c))}</div><div class="doc-grid" style="grid-template-columns:repeat(3,1fr);"><div><b>Contratado</b>${esc(c.contratado)}</div><div><b>CPF / CNPJ</b>${esc(c.doc || '—')}</div><div><b>Prazo</b>${fmtDate(c.inicio)} a ${fmtDate(r.fim)}</div></div>
+        <p style="font-size:11px;margin-top:6px;"><b>Objeto:</b> ${nl2br(c.objeto)}${c.cond ? '<br><b>Pagamento:</b> ' + esc(c.cond) : ''}</p>`;
+}
+const assinCt = c => { const p = perfilAtual(); return docAssinaturas([{ papel: 'Contratante', nome: p.empresa || p.nome }, { papel: 'Contratado', nome: c.contratado, doc: c.doc }]); };
+function pdfMedicaoCt(id, medId) {
+    const c = dbUm('contratos', id), o = obraAtualObj(), m = c && (c.medicoes || []).find(x => x.id === medId); if (!m) return;
+    const r = resumoContrato(c), ant = cent(c.medicoes.filter(x => x.numero < m.numero).reduce((s, x) => s + n0(x.valor), 0)), ac = cent(ant + m.valor);
+    const lin = (k, v, f) => `<tr><td>${f ? `<b>${k}</b>` : k}</td><td class="n">${f ? `<b>${v}</b>` : v}</td></tr>`;
+    abrirDoc(`Medicao ${numCt(c)} ${m.numero} - ${c.contratado}`, docCabecalho('BOLETIM DE MEDIÇÃO', `${esc(numCt(c))} · Medição ${numMedCt(m)}<br>${fmtDate(m.data)}`) + docObra(o) + docDadosCt(c, r) +
+        (m.desc ? `<div class="doc-sec">Serviços medidos</div><div style="font-size:11px;">${nl2br(m.desc)}</div>` : '') +
+        `<div class="doc-sec">Valores</div><table class="doc-tab"><tbody>${lin('Valor atual do contrato', brl(r.valor))}${lin('Medido anteriormente', brl(ant))}${lin('Valor desta medição', brl(m.valor), true)}${m.retencao ? lin(`Retenção (${fmtN(m.ret_pct)}%)`, '− ' + brl(m.retencao)) : ''}${lin('VALOR LÍQUIDO A PAGAR', brl(m.valor - m.retencao), true)}${lin('Acumulado medido', `${brl(ac)} (${fmtN(r.valor ? ac / r.valor * 100 : 0, 1)}%)`)}${lin('Saldo do contrato', brl(r.valor - ac))}</tbody></table>` + assinCt(c) + docRodape());
+}
+function pdfContrato(id) {
+    const c = dbUm('contratos', id), o = obraAtualObj(); if (!c) return;
+    const desps = dbObra('despesas'), r = resumoContrato(c, desps);
+    const tab = (cab, linhas) => `<table class="doc-tab"><thead><tr>${cab.map((x, i) => `<th${i > 1 ? ' class="n"' : ''}>${x}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table>`;
+    abrirDoc(`Extrato ${numCt(c)} - ${c.contratado}`, docCabecalho('EXTRATO DE CONTRATO', `${esc(numCt(c))}<br>Posição em ${fmtDate(hojeISO())}`) + docObra(o) + docDadosCt(c, r) +
+        `<div class="doc-sec">Posição</div><div class="doc-grid" style="grid-template-columns:repeat(3,1fr);"><div><b>Valor original</b>${brl(c.valor)}</div><div><b>Aditivos</b>${r.aditivos ? comSinal(r.aditivos) : '—'}</div><div><b>Valor atual</b>${brl(r.valor)}</div><div><b>Medido</b>${brl(r.medido)} (${fmtN(r.pct, 1)}%)</div><div><b>Saldo a medir</b>${brl(r.saldo)}</div><div><b>Retenção guardada</b>${brl(r.retido)}</div><div><b>Pago</b>${brl(r.pago)}</div><div><b>A pagar</b>${brl(r.aPagar)}</div><div><b>Situação</b>${c.status === 'encerrado' ? 'Encerrado' : 'Ativo'}</div></div>` +
+        ((c.medicoes || []).length ? '<div class="doc-sec">Medições</div>' + tab(['Nº', 'Data / serviços', 'Medido', 'Retido', 'Líquido', 'Situação'], c.medicoes.map(m => `<tr><td>${m.numero}</td><td>${fmtDate(m.data)}${m.desc ? '<br>' + esc(m.desc) : ''}</td><td class="n">${brl(m.valor)}</td><td class="n">${brl(m.retencao)}</td><td class="n">${brl(m.valor - m.retencao)}</td><td class="n">${esc(situacaoMedCt(m, desps)[0])}</td></tr>`).join('')) : '') +
+        ((c.liberacoes || []).length ? '<div class="doc-sec">Retenções liberadas</div>' + tab(['Nº', 'Data', 'Valor', 'Situação'], c.liberacoes.map((l, i) => `<tr><td>${i + 1}</td><td>${fmtDate(l.data)}</td><td class="n">${brl(l.valor)}</td><td class="n">${esc(situacaoMedCt(l, desps)[0])}</td></tr>`).join('')) : '') +
+        ((c.aditivos || []).length ? '<div class="doc-sec">Aditivos</div>' + tab(['Nº', 'Data / motivo', 'Valor', 'Prazo'], c.aditivos.map((a, i) => `<tr><td>${i + 1}º</td><td>${fmtDate(a.data)} — ${esc(a.motivo)}</td><td class="n">${a.valor ? comSinal(a.valor) : '—'}</td><td class="n">${a.dias ? (a.dias > 0 ? '+' : '−') + Math.abs(a.dias) + ' dias' : '—'}</td></tr>`).join('')) : '') +
+        assinCt(c) + docRodape());
+}
+
+// =====================================================================
 // ORÇAMENTO → CRONOGRAMA: cada grupo do orçamento vira uma etapa com o custo previsto (com BDI)
 // =====================================================================
 function gruposOrcamento(o) {
@@ -4416,7 +4656,7 @@ async function pdfFotos() {
 // =====================================================================
 // RELATÓRIOS
 // =====================================================================
-const SECOES_REL = [['resumo', 'Resumo executivo'], ['rdo', 'Diários de obra (RDO)'], ['producao', 'Produção: etapas, materiais e equipamentos'], ['qualidade', 'Qualidade e segurança (FVS/FVM, DDS, ocorrências)'], ['cronograma', 'Cronograma, Gantt e curva S'], ['financeiro', 'Financeiro'], ['medicao', 'Medições'], ['equipe', 'Equipe e presença'], ['estoque', 'Estoque'], ['fotos', 'Registro fotográfico']];
+const SECOES_REL = [['resumo', 'Resumo executivo'], ['rdo', 'Diários de obra (RDO)'], ['producao', 'Produção: etapas, materiais e equipamentos'], ['qualidade', 'Qualidade e segurança (FVS/FVM, DDS, ocorrências)'], ['cronograma', 'Cronograma, Gantt e curva S'], ['financeiro', 'Financeiro'], ['medicao', 'Medições'], ['contratos', 'Contratos com terceiros (uso interno)'], ['equipe', 'Equipe e presença'], ['estoque', 'Estoque'], ['fotos', 'Registro fotográfico']];
 let relCfg = null;
 RENDER.relatorio = el => {
     const o = obraAtualObj();
@@ -4500,6 +4740,10 @@ async function gerarRelatorio() {
             <tfoot><tr><td colspan="4">Despesas no período</td><td class="n">${fmt(sDesp)}</td></tr><tr><td colspan="4">Receitas no período</td><td class="n">${fmt(sRec)}</td></tr></tfoot></table>
             <div class="doc-grid" style="grid-template-columns:repeat(3,1fr);margin-top:6px;"><div><b>Orçamento da obra</b>${orc ? brl(orc) : '—'}</div><div><b>Despesas acumuladas</b>${brl(fin.gasto)}</div><div><b>Saldo do orçamento</b>${orc ? brl(orc - fin.gasto) : '—'}</div>
             <div><b>Recebido acumulado</b>${brl(fin.recebido)}${fin.pctRecebido != null ? ` (${fmtN(fin.pctRecebido, 1)}% do contrato)` : ''}</div><div><b>${fin.contrato ? 'Falta receber do contrato' : 'A receber'}</b>${brl(fin.faltaReceber)}</div><div><b>A pagar</b>${brl(fin.aPagar)}</div></div>`;
+    }
+    if (sec.includes('contratos')) {
+        const cts = dbObra('contratos').sort((a, b) => n0(a.numero) - n0(b.numero)), dt = dbObra('despesas');
+        h += `<div class="doc-sec">Contratos com terceiros — posição atual</div>` + (cts.length ? `<table class="doc-tab"><thead><tr><th>Nº</th><th>Contratado</th><th class="n">Valor atual</th><th class="n">Medido</th><th class="n">Saldo a medir</th><th class="n">Pago</th><th class="n">Retido</th></tr></thead><tbody>${cts.map(c => { const r = resumoContrato(c, dt); return `<tr><td>${esc(numCt(c))}</td><td>${esc(c.contratado)}${c.status === 'encerrado' ? ' (encerrado)' : ''}</td><td class="n">${brl(r.valor)}</td><td class="n">${brl(r.medido)}</td><td class="n">${c.status === 'encerrado' ? '—' : brl(r.saldo)}</td><td class="n">${brl(r.pago)}</td><td class="n">${brl(r.retido)}</td></tr>`; }).join('')}</tbody></table>` : '<p style="color:#666;">Nenhum contrato cadastrado.</p>');
     }
     if (sec.includes('medicao')) {
         const meds = dbObra('medicoes').sort((a, b) => n0(a.numero) - n0(b.numero)), oo = carregarOrc();
@@ -5230,6 +5474,12 @@ function criarDadosDemo() {
             cotacoes: [{ id: 'q5', forn: 'Mineração Silva', precos: { ci5: 140 }, frete: 0, prazo: '1 dia', cond: 'PIX' }], aprovado: { nome: 'Eng. Responsável', em: d(-11) + 'T09:00:00' },
             recebido: { data: d(-10), nf: '5521', resp: 'Marcos', mov_ids: ['x'], desp_id: 'x' } }
     ];
+    DEMO_DADOS.contratos = [
+        { id: 'ct1', obra_id: 'o1', numero: 1, status: 'ativo', contratado: 'Roberto Elétrica', tel: '(11) 90000-0005', tipo: 'servico', objeto: 'Instalação elétrica completa: tubulação, fiação, quadro e acabamentos.', valor: 14000, ret_pct: 5, inicio: d(-20), fim: d(5), etapa_id: 'e4', cond: 'Medição quinzenal',
+            aditivos: [{ id: 'ad1', data: d(-6), valor: 1500, dias: 0, motivo: 'Pontos extras na área gourmet' }], liberacoes: [],
+            medicoes: [{ id: 'mc1', numero: 1, data: d(-8), valor: 5000, ret_pct: 5, retencao: 250, desc: 'Tubulação do térreo', nf: '', desp_id: 'dct1' }] }
+    ];
+    DEMO_DADOS.despesas.push({ id: 'dct1', obra_id: 'o1', tipo: 'despesa', cat: 'servico', desc: 'CT-001 — medição nº 01', valor: 4750, data: d(-8), status: 'pendente', venc: d(4), forn: 'Roberto Elétrica', etapa_id: 'e4', contrato_id: 'ct1' });
 }
 
 // ===== MODO SERVIÇOS (limpeza, portaria, zeladoria, facilities) =====
@@ -5449,7 +5699,7 @@ function criarDadosDemoServicos() {
         { id: 'o2', nome: 'Edifício Comercial Tamboré Office', cliente: 'Tamboré Office Condomínio', tipo: 'Condomínio comercial', endereco: 'Av. Marcos Penteado, 1200 — Tamboré, Santana de Parnaíba/SP', inicio: d(-220), orcamento: 26400, status: 'andamento', avanco: 0, criado_em: d(-220) },
         { id: 'o3', nome: 'Clínica Vida Plena', cliente: 'Vida Plena Serviços Médicos', tipo: 'Hospital / clínica', endereco: 'Rua da Saúde, 45 — Centro, Osasco/SP', inicio: d(-90), orcamento: 12800, status: 'andamento', avanco: 0, criado_em: d(-90) }
     ];
-    ['etapas', 'orcamentos', 'medicoes', 'checklists', 'dds', 'seguranca', 'modelos_check', 'compras'].forEach(t => { D[t] = []; });
+    ['etapas', 'orcamentos', 'medicoes', 'checklists', 'dds', 'seguranca', 'modelos_check', 'compras', 'contratos'].forEach(t => { D[t] = []; });
     D.funcionarios = [['f1', 'Marcos Oliveira', 'Porteiro(a)', 'CLT', 2350], ['f2', 'Rogério Santos', 'Porteiro(a)', 'CLT', 2350], ['f3', 'Luciana Ferreira', 'Auxiliar de limpeza', 'CLT', 1980], ['f4', 'Aparecida Gomes', 'Auxiliar de limpeza', 'CLT', 1980], ['f5', 'Sandra Lima', 'Faxineiro(a)', 'CLT', 1980], ['f6', 'Edson Ribeiro', 'Zelador(a)', 'CLT', 2600], ['f7', 'Fábio Costa', 'Folguista', 'Diarista', 140]]
         .map(([id, nome, cargo, contrato, valor]) => ({ id, obra_id: 'o1', nome, cargo, contrato, valor, tipoValor: contrato === 'CLT' ? 'mes' : 'dia', admissao: d(-300), ativo: true, epis: cargo.includes('limpeza') || cargo.includes('Faxin') ? ['Luvas', 'Botas de borracha', 'Uniforme'] : ['Uniforme', 'Crachá'], pin_hash: 'demo' }));
     D.presencas = [];
