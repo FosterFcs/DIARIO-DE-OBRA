@@ -825,7 +825,7 @@
 // FOSTER OBRAS — núcleo: utilidades, dados (nuvem + aparelho), fotos,
 // assinatura, formulários, documentos para impressão e navegação.
 // =====================================================================
-const VERSAO_APP = '4.3 · 17/12/2026';
+const VERSAO_APP = '4.4 · 17/12/2026';
 
 // ===== UTILIDADES =====
 const $ = id => document.getElementById(id);
@@ -842,6 +842,30 @@ function diasEntre(a, b) { return Math.round((new Date(b + 'T12:00') - new Date(
 function num(v) { if (v == null || v === '') return null; if (typeof v === 'number') return isFinite(v) ? v : null; const s = String(v).trim().replace(/\s/g, ''); const n = Number(/,\d{1,}$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '')); return isFinite(n) ? n : null; }
 // valor em reais digitado: "15.000" é quinze mil (num() leria 15); aceita também "R$ 15.000,00"
 function numReal(v) { const s = String(v == null ? '' : v).replace(/R\$/i, '').trim(); return num(/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s); }
+// QUANTIDADES: "2.000" pode ser dois mil ou 2,000 (m³, kg). Na dúvida o app pergunta; "1.250.000" só pode ser milhar.
+const QTD_PONTO = /^[1-9]\d{0,2}(\.\d{3})+$/;
+function ehMilhar(txt, pergunta) {
+    if (txt.split('.').length > 2) return true;
+    const mil = Number(txt.replace('.', '')).toLocaleString('pt-BR', { useGrouping: false }), dec = Number(txt).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+    return confirm(pergunta ? pergunta(txt, mil, dec) : `Você digitou ${txt}. Qual é a quantidade?\n\nOK = ${mil} (milhar)\nCancelar = ${dec} (decimal)`);
+}
+document.addEventListener('change', e => {
+    const i = e.target; if (!i.matches || !i.matches('input[data-qtd]') || i.readOnly) return;
+    const v = i.value.trim(); if (!QTD_PONTO.test(v)) return;
+    const n = ehMilhar(v) ? v.replace(/\./g, '') : String(Number(v));
+    i.value = i.type === 'number' ? n : n.replace('.', ',');
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+}, true);
+// listas coladas: pergunta uma vez só e aplica a todas as quantidades com ponto
+function leitorQtd() {
+    let milhar = null;
+    return txt => {
+        const v = String(txt == null ? '' : txt).trim(); if (!QTD_PONTO.test(v)) return num(v);
+        if (v.split('.').length > 2) return num(v.replace(/\./g, ''));
+        if (milhar == null) milhar = ehMilhar(v, (a, mil, dec) => `A lista tem quantidades com ponto, como ${a}. Como ler?\n\nOK = ${mil} (milhar)\nCancelar = ${dec} (decimal)\n\nVale para todas as quantidades assim nesta lista.`);
+        return num(milhar ? v.replace('.', '') : v);
+    };
+}
 const n0 = v => num(v) || 0;
 function fmt(v) { return n0(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function fmtN(v, d) { return n0(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d }); }
@@ -1368,7 +1392,7 @@ function campoHtml(c, valor) {
             break;
         }
         case 'html': return `<div class="form-group" data-campo="${c.id}">${c.html}</div>`;
-        case 'number': inp = `<input type="text" id="${id}" inputmode="decimal" autocomplete="off" value="${esc(typeof valor === 'number' ? String(valor).replace('.', ',') : valor)}"${ph}>`; break;
+        case 'number': inp = `<input type="text" id="${id}" inputmode="decimal" autocomplete="off"${/R\$/.test(c.label) || c.max != null ? '' : ' data-qtd'} value="${esc(typeof valor === 'number' ? String(valor).replace('.', ',') : valor)}"${ph}>`; break;
         default: inp = `<input type="${c.tipo || 'text'}" id="${id}" value="${esc(valor)}"${ph}${lim} maxlength="${c.maxlen || 300}"${c.readonly ? ' readonly' : ''}>`;
     }
     return `<div class="form-group" data-campo="${c.id}"><label for="${id}">${esc(c.label)}${req}</label>${inp}${c.hint ? `<div class="hint">${esc(c.hint)}</div>` : ''}</div>`;
@@ -2362,7 +2386,7 @@ function renderRdoEstrutura() {
     const ops = mats.map(m => `<option value="${esc(m.id)}">${esc(m.nome)} (${esc(unid(m))})</option>`).join('');
     $('rdoConsumosBox').innerHTML = mats.length ? `<div class="sub-tit"><label style="margin:0;">Materiais aplicados (saída do estoque)</label><button type="button" class="btn-sm btn-sm-gray" onclick="rdoAddLinha('consumos')">+ material</button></div>
         <div class="sub-lista">${rdoEdit.consumos.map((c, i) => `<div class="sl-lin"><select data-cons="${i}" data-k="mat_id"><option value="">— material —</option>${ops}</select>
-        <input type="number" min="0" step="any" inputmode="decimal" data-cons="${i}" data-k="qtd" placeholder="qtd" value="${c.qtd != null ? esc(c.qtd) : ''}"><button type="button" class="x" onclick="rdoRemLinha('consumos',${i})" aria-label="Remover">✕</button></div>`).join('') || '<div class="sl-lin small muted">Nenhum material lançado neste dia.</div>'}</div>` : '';
+        <input type="number" min="0" step="any" inputmode="decimal" data-qtd data-cons="${i}" data-k="qtd" placeholder="qtd" value="${c.qtd != null ? esc(c.qtd) : ''}"><button type="button" class="x" onclick="rdoRemLinha('consumos',${i})" aria-label="Remover">✕</button></div>`).join('') || '<div class="sl-lin small muted">Nenhum material lançado neste dia.</div>'}</div>` : '';
     rdoEdit.consumos.forEach((c, i) => { const sel = document.querySelector(`#rdoConsumosBox select[data-cons="${i}"]`); if (sel) sel.value = c.mat_id || ''; });
     $('rdoConsumosBox').hidden = !mats.length;
     // equipamentos com horas
@@ -3308,7 +3332,7 @@ function renderItensOrc() {
             <td><input value="${esc(it.codigo || '')}" placeholder="SINAPI" oninput="orc.itens[${i}].codigo=this.value;agendarSalvarOrc()"${ro} style="width:80px;"></td>
             <td><input value="${esc(it.desc || '')}" placeholder="Descrição do serviço" oninput="orc.itens[${i}].desc=this.value;agendarSalvarOrc()"${ro} style="width:100%;min-width:190px;"></td>
             <td class="c"><input value="${esc(it.unid || '')}" oninput="orc.itens[${i}].unid=this.value;agendarSalvarOrc()"${ro} style="width:50px;text-align:center;"></td>
-            <td class="n"><input inputmode="decimal" value="${esc(it.qtd == null ? '' : String(it.qtd).replace('.', ','))}" oninput="orc.itens[${i}].qtd=num(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${ro} style="width:72px;text-align:right;"></td>
+            <td class="n"><input inputmode="decimal" data-qtd value="${esc(it.qtd == null ? '' : String(it.qtd).replace('.', ','))}" oninput="orc.itens[${i}].qtd=num(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${ro} style="width:72px;text-align:right;"></td>
             <td class="n"><input inputmode="decimal" value="${esc(it.preco == null ? '' : String(it.preco).replace('.', ','))}" oninput="orc.itens[${i}].preco=numReal(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${ro} style="width:92px;text-align:right;"></td>
             <td class="n" id="tot_${i}" style="font-weight:600;"></td><td>${ro ? '' : `<button class="btn-icon" onclick="remItemOrc(${i})" aria-label="Remover">✕</button>`}</td></tr>`;
     }).join('');
@@ -3340,14 +3364,14 @@ async function colarOrc() {
         { id: 'txt', label: 'Cole as linhas da planilha', tipo: 'textarea', req: true, altura: 180, maxlen: 200000, placeholder: 'Código ⇥ Descrição ⇥ Unid ⇥ Qtd ⇥ Preço unitário' },
         { id: 'info', tipo: 'html', html: '<div class="hint">Copie as colunas no Excel/Planilhas Google e cole aqui. Formatos aceitos por linha:<br>• Código · Descrição · Unid · Qtd · Preço<br>• Descrição · Unid · Qtd · Preço<br>• Uma linha só com texto vira um <b>grupo</b>.</div>' }] });
     if (!v) return;
-    let n = 0;
+    let n = 0; const lerQtd = leitorQtd();
     v.txt.split(/\r?\n/).map(l => l.split(/\t|;/).map(c => c.trim())).filter(c => c.some(Boolean)).forEach(c => {
         c = c.filter((x, i) => x !== '' || i < c.length - 1);
         if (c.length === 1 || (c.length === 2 && num(c[1]) == null)) { orc.itens.push({ id: dbId(), tipo: 'grupo', desc: c.join(' ') }); n++; return; }
         let it;
-        if (c.length >= 5) it = { codigo: c[0], desc: c[1], unid: c[2], qtd: num(c[3]), preco: numReal(c[4]) };
-        else if (c.length === 4) it = { codigo: '', desc: c[0], unid: c[1], qtd: num(c[2]), preco: numReal(c[3]) };
-        else it = { codigo: '', desc: c[0], unid: 'un', qtd: num(c[1]), preco: numReal(c[2]) };
+        if (c.length >= 5) it = { codigo: c[0], desc: c[1], unid: c[2], qtd: lerQtd(c[3]), preco: numReal(c[4]) };
+        else if (c.length === 4) it = { codigo: '', desc: c[0], unid: c[1], qtd: lerQtd(c[2]), preco: numReal(c[3]) };
+        else it = { codigo: '', desc: c[0], unid: 'un', qtd: lerQtd(c[1]), preco: numReal(c[2]) };
         if (/^(c[oó]d|item|descri)/i.test(c[0]) && it.qtd == null) return; // cabeçalho
         orc.itens.push(Object.assign({ id: dbId() }, it)); n++;
     });
@@ -3462,7 +3486,7 @@ function editarMedicao(id) {
         n++; const ant = medidoAntes(meds, medEdit, it.id), atual = n0(medEdit.itens[it.id]);
         return `<tr><td class="muted">${g ? g + '.' + n : n}</td><td>${esc(it.desc)}<div class="small muted">${esc(it.codigo || '')} · ${fmt(n0(it.preco) * f)}/${esc(it.unid || 'un')}</div></td>
             <td class="n">${fmtN(it.qtd, 3)}</td><td class="n">${fmtN(ant, 3)}</td>
-            <td class="n"><input inputmode="decimal" data-item="${esc(it.id)}" value="${atual ? String(atual).replace('.', ',') : ''}" placeholder="0" oninput="medAtualiza()" style="width:80px;text-align:right;border:1px solid var(--borda);background:#fff;"></td>
+            <td class="n"><input inputmode="decimal" data-qtd data-item="${esc(it.id)}" value="${atual ? String(atual).replace('.', ',') : ''}" placeholder="0" oninput="medAtualiza()" style="width:80px;text-align:right;border:1px solid var(--borda);background:#fff;"></td>
             <td class="n" id="medAc_${esc(it.id)}"></td><td class="n" id="medVl_${esc(it.id)}"></td></tr>`;
     }).join('');
     $('detalheContent').innerHTML = `<div class="modal-title">📏 Medição nº ${String(medEdit.numero).padStart(2, '0')}</div>
@@ -3938,11 +3962,11 @@ function lerListaMateriais(txt) {
         mapa = { nome: ix(/^(material|descri|nome|item)/), un: ix(/^(un|unid)/), qtd: ix(/^(qtd|quant)/), grupo: ix(/^(grupo|categ|etapa|disciplina)/), pav: ix(/^(pav|local|ambiente)/), obs: ix(/^(crit|obs)/) };
         linhas.shift();
     }
-    const col = (c, i) => (i >= 0 ? c[i] || '' : '');
+    const col = (c, i) => (i >= 0 ? c[i] || '' : ''), lerQtd = leitorQtd();
     return linhas.map(c => {
-        if (mapa) return { nome: col(c, mapa.nome), un: col(c, mapa.un), qtd: num(col(c, mapa.qtd)), grupo: col(c, mapa.grupo), pav: col(c, mapa.pav), obs: col(c, mapa.obs) };
-        if (c.length >= 3) return { nome: c[0], un: c[1], qtd: num(c[2]), obs: c.slice(3).filter(Boolean).join(' · ') };
-        return { nome: c[0], un: 'un', qtd: num(c[1]) };
+        if (mapa) return { nome: col(c, mapa.nome), un: col(c, mapa.un), qtd: lerQtd(col(c, mapa.qtd)), grupo: col(c, mapa.grupo), pav: col(c, mapa.pav), obs: col(c, mapa.obs) };
+        if (c.length >= 3) return { nome: c[0], un: c[1], qtd: lerQtd(c[2]), obs: c.slice(3).filter(Boolean).join(' · ') };
+        return { nome: c[0], un: 'un', qtd: lerQtd(c[1]) };
     }).filter(r => r.nome && r.qtd != null && r.qtd >= 0);
 }
 function lerArqListaMat(input) {
@@ -4105,7 +4129,7 @@ function cardCompra(c) {
 let _itensCompra = [];
 function linhaItemCompra(it, i) {
     return `<div class="ci-linha" data-i="${i}"><input class="ci-desc" list="dlMatCompra" placeholder="Material ou serviço" maxlength="140" value="${esc(it.desc || '')}" oninput="ciMaterial(this)">
-        <input class="ci-qtd" inputmode="decimal" placeholder="Qtd" value="${it.qtd != null ? esc(String(it.qtd).replace('.', ',')) : ''}">
+        <input class="ci-qtd" data-qtd inputmode="decimal" placeholder="Qtd" value="${it.qtd != null ? esc(String(it.qtd).replace('.', ',')) : ''}">
         <input class="ci-unid" list="dlUnidCompra" placeholder="un" maxlength="12" value="${esc(it.unid || '')}">
         <button type="button" class="btn-icon" onclick="this.parentNode.remove()" aria-label="Remover item">✕</button></div>`;
 }
