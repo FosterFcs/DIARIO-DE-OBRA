@@ -186,6 +186,11 @@
         .modal-acoes{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
 
         /* ====== LISTAS ====== */
+        .ins-cap{display:block;font-size:11px;color:var(--cinza);margin:0;text-transform:none;letter-spacing:0;font-weight:500;}
+        .ins-cap input{width:100%;margin-top:2px;}
+        .ins-cap strong{display:block;font-size:13px;color:var(--grafite);padding:12px 0;}
+        table.tab{font:inherit;color:var(--grafite);text-align:left;text-transform:none;letter-spacing:0;cursor:auto;background:none;}
+        .ins-linha{border:1px solid var(--borda);border-radius:10px;padding:8px;margin-bottom:8px;background:#fff;}
         .item-card{background:white;border-radius:4px;padding:13px 14px;margin-bottom:8px;border:1px solid var(--borda);border-left:3px solid var(--vermelho);}
         .item-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;}
         .item-titulo{font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;}
@@ -825,7 +830,7 @@
 // FOSTER OBRAS — núcleo: utilidades, dados (nuvem + aparelho), fotos,
 // assinatura, formulários, documentos para impressão e navegação.
 // =====================================================================
-const VERSAO_APP = '4.4 · 17/12/2026';
+const VERSAO_APP = '4.5 · 19/12/2026';
 
 // ===== UTILIDADES =====
 const $ = id => document.getElementById(id);
@@ -1502,7 +1507,8 @@ const RECURSOS = [
     ['💰', 'Financeiro', 'Despesas, receitas, contas a pagar e fluxo de caixa por obra'],
     ['📅', 'Cronograma', 'Gantt e curva S alimentados pelo avanço lançado no RDO'],
     ['📏', 'Medição', 'Boletim de medição por item do orçamento, pronto para faturar'],
-    ['📝', 'Orçamento', 'Itens com código SINAPI, BDI e proposta em PDF com sua marca'],
+    ['📝', 'Orçamento', 'Itens com código SINAPI, composição de custo, BDI e proposta em PDF com sua marca'],
+    ['🎯', 'Centro de custo', 'Orçado, gasto e contratos em andamento em cada etapa, com alerta quando passa do previsto'],
     ['👷', 'Equipe e Ponto', 'Chamada do dia, folha de diaristas e controle de EPI'],
     ['🧱', 'Estoque', 'Baixa automática pelo RDO e alerta de estoque mínimo'],
     ['📸', 'Fotos com GPS e legenda por IA', 'Data, hora e localização gravadas em cada foto, e a IA sugere a legenda'],
@@ -1959,6 +1965,7 @@ function calcularAlertas() {
         });
         const movs = dbObra('movimentos', o.id);
         dbObra('materiais', o.id).filter(m => n0(m.minimo) > 0 && saldoMaterial(m, movs) <= n0(m.minimo)).forEach(m => lista.push({ c: 'amarelo', t: `🧱 Estoque baixo: ${m.nome} (${fmtN(saldoMaterial(m, movs))} ${unid(m)})`, o, aba: 'estoque' }));
+        centroCusto(o.id).linhas.filter(l => l.orcado && l.saldo < 0).forEach(l => lista.push({ c: 'vermelho', t: `📉 ${l.nome}: custo ${brl(-l.saldo)} acima do orçado`, o, aba: 'financeiro' }));
         const despsCt = dbObra('despesas', o.id);
         dbObra('contratos', o.id).filter(c => c.status !== 'encerrado').forEach(c => {
             const r = resumoContrato(c, despsCt); if (!r.fim || r.saldo <= 0) return;
@@ -3002,13 +3009,7 @@ RENDER.financeiro = el => {
         ${orc ? `<div class="small" style="margin:8px 0 4px;">💵 Recebido do contrato: <strong style="color:var(--verde)">${fmtN(fin.pctRecebido, 1)}%</strong> — ${brl(fin.recebido)} de ${brl(orc)}${fin.aReceber ? ` · ${brl(fin.aReceber)} já lançado como a receber` : ''}</div>
         <div class="barra-comp" style="margin-bottom:10px;"><div style="width:${Math.min(100, fin.pctRecebido)}%;background:var(--verde);">${fin.pctRecebido >= 8 ? fmtN(fin.pctRecebido, 0) + '%' : ''}</div></div>` : '<div style="height:6px;"></div>'}
         <div class="grid2">${Object.entries(CATS_DESP).map(([k, l]) => { const v = todos.filter(d => d.tipo !== 'receita' && (CATS_DESP[d.cat] ? d.cat : 'outros') === k).reduce((s, d) => s + n0(d.valor), 0); return v ? `<div class="mini">${l}<strong>${brl(v)}</strong></div>` : ''; }).join('')}</div></div>`;
-    // previsto × realizado por etapa
-    const etapas = dbObra('etapas').filter(e => n0(e.custo) > 0 || todos.some(d => d.etapa_id === e.id));
-    if (etapas.length) {
-        h += `<div class="section-title">Custo por etapa (previsto × realizado)</div><div class="tabela-wrap"><table class="tab"><thead><tr><th>Etapa</th><th class="n">Previsto</th><th class="n">Realizado</th><th class="n">%</th></tr></thead><tbody>` +
-            etapas.map(e => { const real = todos.filter(d => d.tipo !== 'receita' && d.etapa_id === e.id).reduce((s, d) => s + n0(d.valor), 0), p = n0(e.custo) ? Math.round(real / n0(e.custo) * 100) : null;
-                return `<tr><td>${esc(e.nome)}</td><td class="n">${e.custo ? brl(e.custo) : '—'}</td><td class="n">${brl(real)}</td><td class="n" style="color:${p > 100 ? 'var(--vermelho)' : 'inherit'}">${p != null ? p + '%' : '—'}</td></tr>`; }).join('') + '</tbody></table></div>';
-    }
+    h += centroCustoHtml();
     h += fluxoMensalSvg(todos);
     h += `<div class="btn-row" style="margin:14px 0 10px;"><button class="btn-primary" style="flex:2" onclick="lancamento(null,'despesa')">+ DESPESA</button><button class="btn-dark btn-green" onclick="lancamento(null,'receita')">+ RECEITA</button><button class="btn-outline" onclick="csvFinanceiro()">⬇️ Planilha</button></div>`;
     const meses = [...new Set(todos.map(d => String(d.data).slice(0, 7)))];
@@ -3310,14 +3311,14 @@ RENDER.orcamento = el => {
         ${campo('pagamento', 'Condições de pagamento', 'text', 'placeholder="Ex: 30% de sinal + medições mensais"')}
         <div class="form-group"><label>Observações / escopo</label><textarea oninput="orc.obs=this.value;agendarSalvarOrc()"${ro} style="min-height:56px;">${esc(orc.obs)}</textarea></div></div>
         <div class="section-title">Itens</div>
-        <div class="tabela-wrap"><table class="tab"><thead><tr><th style="width:28px;">#</th><th style="width:86px;">Código</th><th style="min-width:200px;">Descrição</th><th class="c" style="width:58px;">Un.</th><th class="n" style="width:78px;">Qtd</th><th class="n" style="width:100px;">Preço unit.</th><th class="n" style="width:100px;">Total</th><th style="width:34px;"></th></tr></thead>
+        <div class="tabela-wrap"><table class="tab"><thead><tr><th style="width:28px;">#</th><th style="width:86px;">Código</th><th style="min-width:200px;">Descrição</th><th class="c" style="width:58px;">Un.</th><th class="n" style="width:78px;">Qtd</th><th class="n" style="width:100px;">Preço unit.</th><th class="n" style="width:100px;">Total</th><th style="width:68px;"></th></tr></thead>
         <tbody id="itensOrc"></tbody></table></div>
         <div class="btn-row" style="margin-top:8px;">${ro ? '' : `<button class="btn-dark" onclick="addItemOrc()">+ ITEM</button><button class="btn-outline" onclick="addGrupoOrc()">+ Grupo / etapa</button><button class="btn-outline" onclick="colarOrc()">📋 Colar do Excel</button>`}</div>
         <div class="totais" id="totaisOrc"></div>
         <div class="btn-row" style="margin-top:12px;"><button class="btn-primary" style="flex:2" onclick="pdfOrcamento()">📄 PROPOSTA EM PDF</button><button class="btn-dark btn-wpp" onclick="wppOrcamento()">📲 WhatsApp</button></div>
         <div class="btn-row" style="margin-top:8px;"><button class="btn-dark" style="flex:2" onclick="orcParaCronograma()">📅 GERAR CRONOGRAMA E CUSTO POR ETAPA</button></div>
         <div class="btn-row" style="margin-top:8px;"><button class="btn-outline" onclick="orcParaObra()">💾 Usar total como valor da obra</button><button class="btn-outline" onclick="csvOrcamento()">⬇️ Planilha</button></div>
-        <div class="hint" style="margin-top:8px;">Os itens do orçamento são a base do boletim de medição. Use o código SINAPI/SICRO ou próprio em cada serviço. Cada <b>grupo / etapa</b> vira uma etapa do cronograma com o custo previsto (com BDI), que o Financeiro compara com o gasto real.</div>`;
+        <div class="hint" style="margin-top:8px;">Os itens do orçamento são a base do boletim de medição. Use o código SINAPI/SICRO ou próprio em cada serviço. Cada <b>grupo / etapa</b> vira uma etapa do cronograma. Toque em 🧮 para montar o preço do serviço pelos insumos. O Financeiro compara o custo de cada etapa, sem BDI, com o gasto real.</div>`;
     renderItensOrc();
 };
 function renderItensOrc() {
@@ -3333,8 +3334,8 @@ function renderItensOrc() {
             <td><input value="${esc(it.desc || '')}" placeholder="Descrição do serviço" oninput="orc.itens[${i}].desc=this.value;agendarSalvarOrc()"${ro} style="width:100%;min-width:190px;"></td>
             <td class="c"><input value="${esc(it.unid || '')}" oninput="orc.itens[${i}].unid=this.value;agendarSalvarOrc()"${ro} style="width:50px;text-align:center;"></td>
             <td class="n"><input inputmode="decimal" data-qtd value="${esc(it.qtd == null ? '' : String(it.qtd).replace('.', ','))}" oninput="orc.itens[${i}].qtd=num(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${ro} style="width:72px;text-align:right;"></td>
-            <td class="n"><input inputmode="decimal" value="${esc(it.preco == null ? '' : String(it.preco).replace('.', ','))}" oninput="orc.itens[${i}].preco=numReal(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${ro} style="width:92px;text-align:right;"></td>
-            <td class="n" id="tot_${i}" style="font-weight:600;"></td><td>${ro ? '' : `<button class="btn-icon" onclick="remItemOrc(${i})" aria-label="Remover">✕</button>`}</td></tr>`;
+            <td class="n"><input inputmode="decimal" value="${esc(it.preco == null ? '' : String(it.preco).replace('.', ','))}" oninput="orc.itens[${i}].preco=numReal(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${temComp(it) ? ' readonly title="Preço calculado pela composição. Toque em 🧮 para mudar."' : ro} style="width:92px;text-align:right;${temComp(it) ? 'background:#eef6ff;' : ''}"></td>
+            <td class="n" id="tot_${i}" style="font-weight:600;"></td><td style="white-space:nowrap;">${ro ? '' : `<button class="btn-icon" onclick="editarComposicao(${i})" title="Composição de custo" aria-label="Composição de custo"${temComp(it) ? '' : ' style="opacity:.45;"'}>🧮</button><button class="btn-icon" onclick="remItemOrc(${i})" aria-label="Remover">✕</button>`}</td></tr>`;
     }).join('');
     atualizarTotaisOrc();
 }
@@ -4287,6 +4288,7 @@ async function receberCompra(id) {
             { id: 'financeiro', label: `Lançar ${brl(c.total)} como despesa no financeiro`, tipo: 'checkbox', se: () => podeFin },
             { id: 'pago', label: 'Já foi pago', tipo: 'checkbox', se: x => podeFin && x.financeiro },
             { id: 'venc', label: 'Vencimento', tipo: 'date', se: x => podeFin && x.financeiro && !x.pago },
+            { id: 'etapa_id', label: 'Etapa da obra', tipo: 'select', opcoes: [['', '— nenhuma —']].concat(dbObra('etapas').map(e => [e.id, e.nome])), se: x => podeFin && x.financeiro && dbObra('etapas').length > 0 },
             { id: 'info', tipo: 'html', html: podeFin ? '' : '<div class="hint">O lançamento no financeiro fica com o titular ou o engenheiro.</div>' },
             { id: 'obs', label: 'Observações (faltas, avarias)', maxlen: 300 }] });
     if (!v) return;
@@ -4297,7 +4299,7 @@ async function receberCompra(id) {
     });
     let desp_id = null;
     if (podeFin && v.financeiro) {
-        const d = dbSave('despesas', { obra_id: obraAtual, tipo: 'despesa', cat: 'material', desc: `${numCompra(c)} — ${(c.itens || []).map(it => it.desc).slice(0, 3).join(', ')}${(c.itens || []).length > 3 ? '…' : ''}`, valor: c.total, data: v.data, status: v.pago ? 'pago' : 'pendente', venc: v.pago ? null : (v.venc || v.data), pag: q.cond || null, forn: q.forn, nf: v.nf || null, compra_id: c.id });
+        const d = dbSave('despesas', { obra_id: obraAtual, tipo: 'despesa', cat: 'material', desc: `${numCompra(c)} — ${(c.itens || []).map(it => it.desc).slice(0, 3).join(', ')}${(c.itens || []).length > 3 ? '…' : ''}`, valor: c.total, data: v.data, status: v.pago ? 'pago' : 'pendente', venc: v.pago ? null : (v.venc || v.data), pag: q.cond || null, forn: q.forn, nf: v.nf || null, etapa_id: v.etapa_id || '', compra_id: c.id });
         if (d) desp_id = d.id;
     }
     Object.assign(c, { status: 'recebido', recebido: { data: v.data, nf: v.nf || null, resp: v.resp || null, obs: v.obs || null, mov_ids, desp_id } });
@@ -4542,6 +4544,119 @@ function pdfContrato(id) {
 }
 
 // =====================================================================
+// COMPOSIÇÃO DE CUSTO (insumos de cada serviço) e CENTRO DE CUSTO por etapa
+// A composição fica no item do orçamento (it.comp) e calcula o preço unitário, sem BDI.
+// =====================================================================
+const TIPOS_INS = { material: 'Material', mao: 'Mão de obra', equip: 'Equipamento', servico: 'Serviço' };
+let _comp = [];
+const custoComp = l => cent((l || []).reduce((s, x) => s + n0(x.coef) * n0(x.preco), 0));
+const temComp = it => Array.isArray(it.comp) && it.comp.length > 0;
+function linhaInsumo(x) {
+    const br = v => v == null ? '' : esc(String(v).replace('.', ','));
+    return `<div class="ins-linha"><div style="display:flex;gap:6px;"><select class="ins-tipo" aria-label="Tipo do insumo" style="flex:0 0 42%;">${Object.entries(TIPOS_INS).map(([k, l]) => `<option value="${k}"${k === (x.tipo || 'material') ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <input class="ins-desc" placeholder="Insumo" aria-label="Insumo" maxlength="140" value="${esc(x.desc || '')}" style="flex:1;min-width:0;"><button type="button" class="btn-icon" onclick="this.closest('.ins-linha').remove();compAtualiza()" aria-label="Remover insumo">✕</button></div>
+        <div style="display:flex;gap:6px;margin-top:6px;align-items:flex-end;"><label class="ins-cap" style="flex:0 0 62px;min-width:0;">Unid.<input class="ins-unid" placeholder="un" maxlength="12" value="${esc(x.unid || '')}"></label><label class="ins-cap" style="flex:1;min-width:0;">Consumo<input class="ins-coef" data-qtd inputmode="decimal" placeholder="0" value="${br(x.coef)}"></label><label class="ins-cap" style="flex:1;min-width:0;">Preço (R$)<input class="ins-preco" inputmode="decimal" placeholder="0,00" value="${br(x.preco)}"></label><span class="ins-cap" style="flex:0 0 74px;text-align:right;">Custo<strong class="ins-tot"></strong></span></div></div>`;
+}
+function lerInsumos() {
+    return [...document.querySelectorAll('#compLinhas .ins-linha')].map(l => ({ tipo: l.querySelector('.ins-tipo').value, desc: l.querySelector('.ins-desc').value.trim(), unid: l.querySelector('.ins-unid').value.trim(), coef: num(l.querySelector('.ins-coef').value), preco: numReal(l.querySelector('.ins-preco').value) }))
+        .filter(x => x.desc || x.coef != null || x.preco != null);
+}
+function compAtualiza() {
+    if (!$('compLinhas')) return;
+    document.querySelectorAll('#compLinhas .ins-linha').forEach(l => { const t = n0(num(l.querySelector('.ins-coef').value)) * n0(numReal(l.querySelector('.ins-preco').value)); l.querySelector('.ins-tot').textContent = t ? fmt(t) : '—'; });
+    $('compTotal').textContent = brl(custoComp(lerInsumos()));
+}
+function compAdd(x) { $('compLinhas').insertAdjacentHTML('beforeend', linhaInsumo(x || {})); compAtualiza(); if (!x) $('compLinhas').lastElementChild.querySelector('.ins-desc').focus(); }
+// composições já feitas nesta conta (todas as obras), sem repetir
+function composicoesSalvas(menosId) {
+    const vistos = new Set(), out = [];
+    dbGet('orcamentos').forEach(o => (o.itens || []).forEach(it => {
+        if (!temComp(it) || it.id === menosId) return;
+        const k = JSON.stringify([it.desc, it.unid, it.comp]); if (vistos.has(k)) return; vistos.add(k);
+        out.push({ nome: `${it.desc || 'Sem descrição'} (${it.unid || 'un'}) — ${brl(custoComp(it.comp))}`, comp: it.comp });
+    }));
+    return out.sort((a, b) => a.nome.localeCompare(b.nome));
+}
+let _compSalvas = [];
+function compCopiar(sel) {
+    const c = _compSalvas[+sel.value]; if (sel.value === '' || !c) return;
+    if (lerInsumos().length && !confirm('Trocar os insumos que estão na tela pelos da composição escolhida?')) { sel.value = ''; return; }
+    $('compLinhas').innerHTML = ''; c.comp.forEach(compAdd); sel.value = '';
+}
+async function editarComposicao(i) {
+    const it = orc.itens[i]; if (!it) return;
+    if (!podeEditarSemAviso()) return avisoLeitura();
+    const id = it.id; _compSalvas = composicoesSalvas(id);
+    const p = formulario({ titulo: '🧮 Composição de custo', salvar: 'USAR ESTE PREÇO', valores: {}, campos: [
+        { id: 'c', tipo: 'html', html: `<div class="alert alert-info">${esc(it.desc || 'Serviço')}: insumos para fazer <b>1 ${esc(it.unid || 'unidade')}</b>, sem BDI.</div>
+            ${_compSalvas.length ? `<select onchange="compCopiar(this)" aria-label="Copiar composição" style="margin-bottom:10px;"><option value="">📋 Copiar de outra composição…</option>${_compSalvas.map((c, k) => `<option value="${k}">${esc(c.nome)}</option>`).join('')}</select>` : ''}
+            <div id="compLinhas" oninput="compAtualiza()">${(temComp(it) ? it.comp : [{ tipo: 'material' }, { tipo: 'mao', unid: 'h' }]).map(linhaInsumo).join('')}</div>
+            <button type="button" class="btn-outline" style="width:100%;margin-top:8px;" onclick="compAdd()">+ Insumo</button>
+            <div class="mini" style="margin-top:10px;">Preço unitário do serviço (sem BDI)<strong id="compTotal" aria-live="polite" style="font-size:18px;"></strong></div>` }],
+        validar: () => { _comp = lerInsumos(); const r = _comp.find(x => !x.desc || !(x.coef > 0) || x.preco == null || x.preco < 0); return !_comp.length ? 'Adicione pelo menos um insumo.' : r ? `Complete o insumo "${r.desc || 'sem nome'}": nome, consumo e preço.` : custoComp(_comp) <= 0 ? 'O preço do serviço ficou zerado.' : null; },
+        excluir: temComp(it) ? async () => confirm('Remover a composição? O preço atual fica e volta a ser digitado à mão.') : null, excluirTexto: 'Remover composição' });
+    compAtualiza();
+    const v = await p, alvo = v && orc && orc.itens.find(x => x.id === id); if (!alvo) return;
+    if (v.__excluido) delete alvo.comp; else { alvo.comp = _comp; alvo.preco = custoComp(_comp); }
+    renderItensOrc(); agendarSalvarOrc();
+}
+
+// ===== CENTRO DE CUSTO =====
+// Orçado = custo direto do grupo do orçamento (sem BDI); etapa sem grupo usa o custo previsto digitado nela.
+// Comprometido = contratos: saldo a medir + retenção guardada.
+function centroCusto(obraId) {
+    obraId = obraId || obraAtual;
+    const o = dbObra('orcamentos', obraId)[0], etapas = dbObra('etapas', obraId), desps = dbObra('despesas', obraId), grupos = {}; let g = null;
+    ((o && o.itens) || []).forEach(it => {
+        if (it.tipo === 'grupo') { g = grupos[it.id] = { nome: String(it.desc || '').trim().toLowerCase(), direto: 0, cats: {}, sem: 0 }; return; }
+        if (!g) g = grupos.sem_grupo = { nome: 'serviços preliminares', direto: 0, cats: {}, sem: 0 };
+        const v = n0(it.qtd) * n0(it.preco); g.direto += v;
+        const base = temComp(it) ? it.comp.reduce((s, x) => s + n0(x.coef) * n0(x.preco), 0) : 0;
+        if (base > 0) it.comp.forEach(x => { const t = TIPOS_INS[x.tipo] ? x.tipo : 'material'; g.cats[t] = n0(g.cats[t]) + v * n0(x.coef) * n0(x.preco) / base; });
+        else g.sem += v;
+    });
+    const linhas = etapas.slice().sort((a, b) => String(a.inicioPrev || '9').localeCompare(String(b.inicioPrev || '9'))).map(e => {
+        const gr = grupos[e.orc_grupo] || (e.orc_grupo ? null : Object.values(grupos).find(x => x.nome && x.nome === String(e.nome).trim().toLowerCase()));
+        const doOrc = !!(gr && gr.direto > 0);
+        return { id: e.id, nome: e.nome, avanco: n0(e.avanco), doOrc, orcado: cent(doOrc ? gr.direto : e.custo), cats: doOrc ? gr.cats : {}, sem: doOrc ? cent(gr.sem) : 0, gasto: 0, compr: 0, gcat: {} };
+    });
+    const semEtapa = { id: '', nome: 'Sem etapa', avanco: null, orcado: 0, cats: {}, sem: 0, gasto: 0, compr: 0, gcat: {}, desps: [] };
+    const de = id => linhas.find(l => l.id === id) || semEtapa;
+    desps.filter(d => d.tipo !== 'receita').forEach(d => { const l = de(d.etapa_id), c = CATS_DESP[d.cat] ? d.cat : 'outros'; l.gasto += n0(d.valor); l.gcat[c] = n0(l.gcat[c]) + n0(d.valor); if (l === semEtapa) l.desps.push(d); });
+    dbObra('contratos', obraId).forEach(c => { const r = resumoContrato(c, desps); de(c.etapa_id).compr += (c.status === 'encerrado' ? 0 : r.saldo) + r.retido; });
+    linhas.concat(semEtapa).forEach(l => { l.gasto = cent(l.gasto); l.compr = cent(l.compr); l.total = cent(l.gasto + l.compr); l.saldo = cent(l.orcado - l.total); l.pct = l.orcado > 0 ? l.total / l.orcado * 100 : null; });
+    const soma = k => cent(linhas.concat(semEtapa).reduce((s, l) => s + l[k], 0));
+    return { linhas: linhas.filter(l => l.orcado || l.total), semEtapa, tot: { orcado: soma('orcado'), gasto: soma('gasto'), compr: soma('compr'), total: soma('total'), saldo: soma('saldo') }, semOrc: linhas.some(l => !l.doOrc && l.orcado), bdi: !!(o && n0(o.bdi)) };
+}
+const corSaldo = l => l.orcado && l.saldo < 0 ? 'var(--vermelho)' : 'inherit';
+function centroCustoHtml() {
+    const c = centroCusto(); if (!c.linhas.length) return '';
+    const s = c.semEtapa;
+    const detalhe = l => {
+        const ks = Object.keys(CATS_DESP).filter(k => n0(l.cats[k]) || n0(l.gcat[k]));
+        return `<tr id="cc_${esc(l.id)}" hidden><td colspan="6" style="background:#fafafa;">${ks.length ? `<div class="grid2">${ks.map(k => `<div class="mini">${CATS_DESP[k]}<strong style="color:${l.cats[k] && !l.sem && n0(l.gcat[k]) > l.cats[k] ? 'var(--vermelho)' : 'inherit'}">${brl(l.gcat[k] || 0)}</strong>${l.cats[k] ? `<span class="muted">orçado ${brl(l.cats[k])}</span>` : ''}</div>`).join('')}</div>` : '<span class="small muted">Nenhum gasto lançado nesta etapa.</span>'}
+            <div class="small muted" style="margin-top:6px;">Avanço físico: ${fmtN(l.avanco, 0)}%.${l.sem ? ` ${brl(l.sem)} do orçamento desta etapa ainda sem composição, por isso o orçado por tipo está incompleto.` : ''}</div></td></tr>`;
+    };
+    return `<div class="section-title">Centro de custo por etapa</div>
+        ${s.total ? `<div class="alerta-item amarelo"${s.desps.length ? ' onclick="classificarDespesas()"' : ` onclick="irAba('contratos')"`}>🏷️ <div style="flex:1;"><strong>${brl(s.total)} sem etapa</strong>${s.desps.length ? ` em ${s.desps.length} despesa(s). Toque para classificar.` : ' em contratos. Toque para abrir e escolher a etapa.'}</div><span>›</span></div>` : ''}
+        <div class="tabela-wrap"><table class="tab"><thead><tr><th>Etapa</th><th class="n">Orçado</th><th class="n">Gasto</th><th class="n">Contratos a medir</th><th class="n">Saldo</th><th class="n">% usado</th></tr></thead><tbody>${c.linhas.map(l => `<tr><td><button type="button" style="background:none;border:0;padding:4px 0;font:inherit;text-align:left;cursor:pointer;color:inherit;" aria-expanded="false" onclick="const r=$('cc_'+${jsArg(l.id)});r.hidden=!r.hidden;this.setAttribute('aria-expanded',!r.hidden)">▸ ${esc(l.nome)}</button></td><td class="n">${l.orcado ? brl(l.orcado) + (l.doOrc ? '' : '*') : '—'}</td><td class="n">${brl(l.gasto)}</td><td class="n">${l.compr ? brl(l.compr) : '—'}</td><td class="n" style="color:${corSaldo(l)};font-weight:600;">${l.orcado ? brl(l.saldo) : '—'}</td><td class="n" style="color:${corSaldo(l)}">${l.pct == null ? '—' : fmtN(l.pct, 0) + '%'}</td></tr>${detalhe(l)}`).join('')}
+        ${s.total ? `<tr><td>Sem etapa</td><td class="n">—</td><td class="n">${brl(s.gasto)}</td><td class="n">${s.compr ? brl(s.compr) : '—'}</td><td class="n">—</td><td class="n">—</td></tr>` : ''}
+        <tr style="font-weight:700;"><td>Total</td><td class="n">${brl(c.tot.orcado)}</td><td class="n">${brl(c.tot.gasto)}</td><td class="n">${brl(c.tot.compr)}</td><td class="n" style="color:${c.tot.saldo < 0 ? 'var(--vermelho)' : 'inherit'}">${brl(c.tot.saldo)}</td><td class="n">${c.tot.orcado ? fmtN(c.tot.total / c.tot.orcado * 100, 0) + '%' : '—'}</td></tr></tbody></table></div>
+        <div class="hint" style="margin-top:6px;">Orçado é o custo direto do orçamento, sem BDI. Contratos a medir inclui a retenção guardada. Toque na etapa para ver por tipo de gasto.${c.semOrc ? ' * Etapa sem grupo no orçamento: usa o custo previsto digitado nela.' : ''}</div>`;
+}
+async function classificarDespesas() {
+    if (!podeGravar()) return;
+    const todas = centroCusto().semEtapa.desps.sort((a, b) => n0(b.valor) - n0(a.valor)), l = todas.slice(0, 20);
+    const ops = [['', '— sem etapa —']].concat(dbObra('etapas').map(e => [e.id, e.nome])); if (!l.length) return;
+    const v = await formulario({ titulo: '🏷️ Classificar por etapa', valores: {}, campos: [...(todas.length > l.length ? [{ id: 'info', tipo: 'html', html: `<div class="hint">Mostrando as ${l.length} maiores de ${todas.length}. Salve e abra de novo para ver as próximas.</div>` }] : []),
+        ...l.map((d, i) => ({ id: 'e' + i, label: `${d.desc} · ${brl(d.valor)} · ${fmtDate(d.data)}`, tipo: 'select', opcoes: ops }))] });
+    if (!v) return;
+    let n = 0;
+    for (let i = 0; i < l.length; i++) if (v['e' + i]) { const d = dbUm('despesas', l[i].id); if (!d) continue; d.etapa_id = v['e' + i]; if (!dbSave('despesas', d)) break; n++; }
+    renderAba(); if (n) mostrarToast(`✅ ${n} despesa(s) classificada(s).`);
+}
+
+// =====================================================================
 // ORÇAMENTO → CRONOGRAMA: cada grupo do orçamento vira uma etapa com o custo previsto (com BDI)
 // =====================================================================
 function gruposOrcamento(o) {
@@ -4566,7 +4681,7 @@ async function orcParaCronograma() {
         valores: { ini: ob.inicio || hojeISO(), fim: ob.fim || addDias(ob.inicio || hojeISO(), 120), valorObra: !n0(ob.orcamento) },
         campos: [{ id: 'info', tipo: 'html', html: `<div class="hint" style="font-size:12px;line-height:1.6;">${grupos.length} grupo(s) do orçamento · total ${brl(grupos.reduce((s, g) => s + g.custo, 0))} com BDI.<br>
                 ${novas.length ? `➕ <b>${novas.length}</b> etapa(s) nova(s) no cronograma, com datas distribuídas pelo custo.<br>` : ''}${atualizar.length ? `🔄 <b>${atualizar.length}</b> etapa(s) já existente(s): só o custo previsto é atualizado (datas e avanço não mudam).<br>` : ''}
-                O custo previsto de cada etapa pondera o avanço físico, a curva S e o comparativo orçado × gasto no Financeiro.</div>` },
+                O custo previsto de cada etapa pondera o avanço físico e a curva S. O centro de custo, no Financeiro, usa o valor sem BDI.</div>` },
             { id: 'ini', label: 'Início da obra', tipo: 'date', req: true, linha: 'a', se: () => novas.length > 0 }, { id: 'fim', label: 'Término previsto', tipo: 'date', req: true, linha: 'a', se: () => novas.length > 0 },
             { id: 'valorObra', label: `Usar ${brl(totaisOrc(orc).total)} como valor da obra`, tipo: 'checkbox' }],
         validar: x => novas.length && x.fim <= x.ini ? 'O término precisa ser depois do início.' : null });
@@ -4682,7 +4797,7 @@ async function pdfFotos() {
 // =====================================================================
 // RELATÓRIOS
 // =====================================================================
-const SECOES_REL = [['resumo', 'Resumo executivo'], ['rdo', 'Diários de obra (RDO)'], ['producao', 'Produção: etapas, materiais e equipamentos'], ['qualidade', 'Qualidade e segurança (FVS/FVM, DDS, ocorrências)'], ['cronograma', 'Cronograma, Gantt e curva S'], ['financeiro', 'Financeiro'], ['medicao', 'Medições'], ['contratos', 'Contratos com terceiros (uso interno)'], ['equipe', 'Equipe e presença'], ['estoque', 'Estoque'], ['fotos', 'Registro fotográfico']];
+const SECOES_REL = [['resumo', 'Resumo executivo'], ['rdo', 'Diários de obra (RDO)'], ['producao', 'Produção: etapas, materiais e equipamentos'], ['qualidade', 'Qualidade e segurança (FVS/FVM, DDS, ocorrências)'], ['cronograma', 'Cronograma, Gantt e curva S'], ['financeiro', 'Financeiro'], ['medicao', 'Medições'], ['custos', 'Centro de custo por etapa (uso interno)'], ['contratos', 'Contratos com terceiros (uso interno)'], ['equipe', 'Equipe e presença'], ['estoque', 'Estoque'], ['fotos', 'Registro fotográfico']];
 let relCfg = null;
 RENDER.relatorio = el => {
     const o = obraAtualObj();
@@ -4766,6 +4881,10 @@ async function gerarRelatorio() {
             <tfoot><tr><td colspan="4">Despesas no período</td><td class="n">${fmt(sDesp)}</td></tr><tr><td colspan="4">Receitas no período</td><td class="n">${fmt(sRec)}</td></tr></tfoot></table>
             <div class="doc-grid" style="grid-template-columns:repeat(3,1fr);margin-top:6px;"><div><b>Orçamento da obra</b>${orc ? brl(orc) : '—'}</div><div><b>Despesas acumuladas</b>${brl(fin.gasto)}</div><div><b>Saldo do orçamento</b>${orc ? brl(orc - fin.gasto) : '—'}</div>
             <div><b>Recebido acumulado</b>${brl(fin.recebido)}${fin.pctRecebido != null ? ` (${fmtN(fin.pctRecebido, 1)}% do contrato)` : ''}</div><div><b>${fin.contrato ? 'Falta receber do contrato' : 'A receber'}</b>${brl(fin.faltaReceber)}</div><div><b>A pagar</b>${brl(fin.aPagar)}</div></div>`;
+    }
+    if (sec.includes('custos')) {
+        const cc = centroCusto(), ls = cc.linhas.concat(cc.semEtapa.total ? [cc.semEtapa] : []);
+        h += `<div class="doc-sec">Centro de custo por etapa — posição atual, sem BDI</div>` + (ls.length ? `<table class="doc-tab"><thead><tr><th>Etapa</th><th class="n">Avanço</th><th class="n">Orçado</th><th class="n">Gasto</th><th class="n">Contratos a medir</th><th class="n">Saldo</th></tr></thead><tbody>${ls.map(l => `<tr><td>${esc(l.nome)}</td><td class="n">${l.avanco == null ? '—' : fmtN(l.avanco, 0) + '%'}</td><td class="n">${l.orcado ? brl(l.orcado) : '—'}</td><td class="n">${brl(l.gasto)}</td><td class="n">${brl(l.compr)}</td><td class="n">${l.orcado ? brl(l.saldo) : '—'}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2">Total</td><td class="n">${brl(cc.tot.orcado)}</td><td class="n">${brl(cc.tot.gasto)}</td><td class="n">${brl(cc.tot.compr)}</td><td class="n">${brl(cc.tot.saldo)}</td></tr></tfoot></table>` : '<p style="color:#666;">Sem etapas com custo.</p>');
     }
     if (sec.includes('contratos')) {
         const cts = dbObra('contratos').sort((a, b) => n0(a.numero) - n0(b.numero)), dt = dbObra('despesas');
@@ -5448,7 +5567,7 @@ function criarDadosDemo() {
         orcamentos: [{ id: 'orc_o1', obra_id: 'o1', numero: '014/2026', data: d(-130), validade: 15, prazo: '210 dias corridos', pagamento: '20% de sinal na assinatura + medições mensais com pagamento em 30 dias', bdi: 22, obs: 'Inclui mão de obra, materiais e equipamentos. Não inclui projetos complementares e taxas de concessionárias.',
             itens: [{ id: 'g1', tipo: 'grupo', desc: 'Infraestrutura' }, { id: 'i1', codigo: '96523', desc: 'Escavação manual de vala para fundação', unid: 'm³', qtd: 48, preco: 78.5 }, { id: 'i2', codigo: '96557', desc: 'Concretagem de sapatas fck 25 MPa', unid: 'm³', qtd: 22, preco: 690 },
                 { id: 'g2', tipo: 'grupo', desc: 'Superestrutura' }, { id: 'i3', codigo: '92724', desc: 'Concretagem de vigas e lajes fck 25 MPa', unid: 'm³', qtd: 64, preco: 640 }, { id: 'i4', codigo: '92778', desc: 'Armação em aço CA-50', unid: 'kg', qtd: 5400, preco: 13.2 },
-                { id: 'g3', tipo: 'grupo', desc: 'Vedações e acabamentos' }, { id: 'i5', codigo: '103324', desc: 'Alvenaria de vedação com bloco cerâmico 14x19x29', unid: 'm²', qtd: 520, preco: 92 }, { id: 'i6', codigo: '87879', desc: 'Chapisco, emboço e reboco', unid: 'm²', qtd: 1450, preco: 48 }, { id: 'i7', codigo: '88489', desc: 'Pintura látex acrílica 2 demãos', unid: 'm²', qtd: 1450, preco: 21 }] }],
+                { id: 'g3', tipo: 'grupo', desc: 'Vedações e acabamentos' }, { id: 'i5', codigo: '103324', desc: 'Alvenaria de vedação com bloco cerâmico 14x19x29', unid: 'm²', qtd: 520, preco: 92, comp: [{ tipo: 'material', desc: 'Bloco cerâmico 14x19x29', unid: 'un', coef: 17, preco: 2.45 }, { tipo: 'material', desc: 'Argamassa de assentamento', unid: 'm³', coef: 0.012, preco: 520 }, { tipo: 'mao', desc: 'Pedreiro', unid: 'h', coef: 0.9, preco: 31 }, { tipo: 'mao', desc: 'Servente', unid: 'h', coef: 0.45, preco: 22 }, { tipo: 'equip', desc: 'Andaime e ferramentas', unid: 'm²', coef: 1, preco: 6.31 }] }, { id: 'i6', codigo: '87879', desc: 'Chapisco, emboço e reboco', unid: 'm²', qtd: 1450, preco: 48 }, { id: 'i7', codigo: '88489', desc: 'Pintura látex acrílica 2 demãos', unid: 'm²', qtd: 1450, preco: 21 }] }],
         medicoes: [{ id: 'm1', obra_id: 'o1', numero: 1, inicio: d(-120), fim: d(-61), itens: { i1: 48, i2: 22, i3: 20, i4: 1600 }, retencao: 0, status: 'aprovada', receita_id: 'rc2' },
             { id: 'm2', obra_id: 'o1', numero: 2, inicio: d(-60), fim: d(-3), itens: { i3: 38, i4: 3300, i5: 180 }, retencao: 5, status: 'aberta', receita_id: 'rc3' }]
     });
@@ -5602,7 +5721,7 @@ const _renderAbaSeg = renderAba;
 renderAba = function () { if (aplicarSegmento() && ABAS_SO_OBRAS.includes(abaAtual)) { irAba('painel'); return; } _renderAbaSeg(); };
 
 // relatórios: no modo serviços, sem seções e documentos que só existem em obra
-const SECOES_SO_OBRAS = ['producao', 'qualidade', 'cronograma', 'medicao', 'medicoes'];
+const SECOES_SO_OBRAS = ['custos', 'producao', 'qualidade', 'cronograma', 'medicao', 'medicoes'];
 const _renderRelSeg = RENDER.relatorio;
 RENDER.relatorio = el => {
     if (modoServicos() && relCfg) relCfg.sec = relCfg.sec.filter(k => !SECOES_SO_OBRAS.includes(k));

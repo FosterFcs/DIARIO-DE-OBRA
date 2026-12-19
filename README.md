@@ -18,6 +18,8 @@ PWA (arquivo único) para engenheiros, arquitetos e construtoras. Publicado em *
 - **Lembretes** — RDO do dia pendente e alertas urgentes no celular (com o app instalado ou aberto).
 - **Equipe** (aba Conta) — o titular convida engenheiro, encarregado ou cliente por e-mail, para todas ou algumas obras. O plano que vale é o do titular.
 - **Compras** — pedido de compra (inclusive pelo encarregado, ou direto do que está abaixo do estoque mínimo), até 3 cotações com mapa de cotação em PDF, pedido de preço e ordem de compra pelo WhatsApp, aprovação pelo titular/engenheiro (justificativa se não for o menor preço) e recebimento com entrada no estoque e despesa no financeiro.
+- **Composição de custo** — insumos por item do orçamento (`it.comp`), calcula o preço unitário sem BDI; copia de composições já feitas na conta.
+- **Centro de custo** — por etapa, no Financeiro: orçado (custo direto, sem BDI) × gasto + contratos a pagar; detalhe por tipo, classificação de despesas sem etapa e alerta de estouro.
 - **Contratos** — empreiteiros e fornecedores: valor, prazo, aditivos, medições (por valor ou %), retenção e saldo. A medição lança a despesa a pagar (`contrato_id`); o pago é lido do Financeiro. Boletim e extrato em PDF. Só titular e engenheiro acessam.
 - **Painel do cliente** (`painel.html`) — link só de leitura por obra (sem login): avanço realizado × previsto, cronograma, diários e fotos. Sem financeiro. Gerado no card da obra; pode ser trocado ou desligado.
 - **PDF no WhatsApp** — botão em todo documento (RDO, relatórios, mapa de cotação, propostas): gera o PDF no aparelho (html2pdf) e abre o compartilhamento do celular; no computador, baixa o arquivo.
