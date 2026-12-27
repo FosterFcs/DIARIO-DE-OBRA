@@ -30,6 +30,7 @@ PWA (arquivo único) para engenheiros, arquitetos e construtoras. Publicado em *
 - **Medição** — boletim por item do orçamento (anterior, período, acumulado, saldo, retenção), aprovação com assinatura e lançamento a receber.
 - **Orçamento** — grupos, código SINAPI/próprio, BDI, colar do Excel, proposta em PDF com a marca do usuário.
 - **Equipe** — chamada do dia, ponto, horas extras, folha de diaristas, EPIs, CPF validado, validade de ASO e NRs (06, 10, 11, 12, 18, 33, 35) com alerta 30 dias antes no painel.
+- **Empreiteiros** (aba Equipe) — empresas contratadas e a equipe de cada uma (`obra.empreiteiros`, `funcionario.empresa`): cadastro um a um ou colando a lista, pedido da lista pelo WhatsApp. Entram na chamada, no RDO, no DDS e no ponto por GPS; ficam fora da folha.
 - **Estoque** — saldo calculado pelas movimentações, alerta de mínimo, entrada lançada no financeiro.
 - **Fotos / Relatórios / Conta** — relatório fotográfico, relatório de obra por período, dados da empresa (logo nos PDFs), plano com PIX, backup JSON/CSV.
 

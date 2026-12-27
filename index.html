@@ -323,6 +323,22 @@
         table.tab input{border:1px solid transparent;padding:6px 5px;font-size:13px;background:transparent;border-radius:3px;}
         table.tab input:focus{border-color:var(--vermelho);background:#fff;box-shadow:none;}
         table.tab tfoot td{font-weight:700;background:#fafafa;padding:8px 6px;}
+        /* medição em tela cheia: cabeçalho da tabela e barra de salvar sempre à vista */
+        .modal.med-cheia .modal-box{max-width:none;width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;padding:16px 24px 0;}
+        .med-cheia .modal-handle,.med-cheia .modal-box > .btn-outline{display:none;}
+        .med-cheia #detalheContent{max-width:1500px;margin:0 auto;}
+        .med-cheia .tabela-wrap{overflow:visible;}
+        .med-cheia table.med{font-size:15px;}
+        .med-cheia table.med th{position:sticky;top:-16px;z-index:1;font-size:13px;padding:11px 10px;}
+        @media(min-width:601px){.med-cheia table.med td{padding:8px 10px;}}
+        .med-cheia table.med td .small{font-size:12px;}
+        .med-cheia table.med tbody tr:not(.grupo):hover td{background:#fff8e1;}
+        .med-cheia table.med td input{width:130px;font-size:16px;font-weight:600;text-align:right;border:1px solid var(--borda);background:#fff;padding:9px 10px;}
+        .med-pe{position:sticky;bottom:0;z-index:2;background:#fff;border-top:2px solid var(--grafite);margin:14px -24px 0;padding:10px 24px calc(10px + var(--safe-b));display:flex;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 -4px 14px rgba(0,0,0,.08);}
+        .med-pe .liq{flex:1 1 200px;font-size:12px;color:var(--cinza);}
+        .med-pe .liq strong{display:block;font-family:'Oswald',sans-serif;font-size:21px;color:var(--vermelho);line-height:1.2;}
+        .med-pe button{width:auto;margin:0;flex:0 1 auto;}
+        @media(max-width:600px){.modal.med-cheia .modal-box{padding:14px 12px 0;}.med-pe{margin:12px -12px 0;padding:8px 12px calc(8px + var(--safe-b));gap:8px;}.med-pe .liq{flex:1 1 100%;display:flex;align-items:baseline;justify-content:space-between;}.med-pe .liq strong{font-size:18px;}.med-pe button{flex:1;}}
         /* medição no celular: cada serviço vira um bloco, sem rolagem lateral */
         @media(max-width:600px){
             table.med,table.med tbody{display:block;}
@@ -949,7 +965,7 @@ window.addEventListener('popstate', () => {
     if (id) fecharModal(id, true);
 });
 document.addEventListener('click', e => { if (e.target.classList && e.target.classList.contains('modal')) fecharModal(e.target.id); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && PILHA.length) fecharModal(PILHA[PILHA.length - 1]); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && PILHA.length) { const m = PILHA[PILHA.length - 1]; if (m === 'modalDetalhe' && medEdit) medFechar(); else fecharModal(m); } });
 
 // ===== ESTADO =====
 const SUPABASE_URL = 'https://fvsdlpnvqfvjdxmfgbjx.supabase.co';
@@ -2794,6 +2810,10 @@ function efetivoDoPonto(data) {
     const funcs = dbObra('funcionarios'); if (!funcs.length) return '';
     const ids = new Set(dbGet('presencas').filter(p => p.data === data && p.status === 'presente').map(p => p.func_id));
     const presentes = funcs.filter(f => ids.has(f.id)); if (!presentes.length) return '';
+    const porEmp = {}; presentes.forEach(f => { const k = f.empresa || ''; (porEmp[k] = porEmp[k] || []).push(f); });
+    return Object.keys(porEmp).sort().map(k => (k ? k + ': ' : '') + efetivoTexto(porEmp[k])).join('; ');
+}
+function efetivoTexto(presentes) {
     const porCargo = {};
     presentes.forEach(f => { (porCargo[f.cargo] = porCargo[f.cargo] || []).push(f.nome.split(' ')[0]); });
     return Object.entries(porCargo).map(([c, n]) => `${n.length} ${c.toLowerCase()}${n.length > 1 ? (/[aeiou]$/i.test(c) ? 's' : 'es') : ''} (${n.join(', ')})`).join('; ');
@@ -3495,7 +3515,12 @@ RENDER.medicao = el => {
     }).join('');
     el.innerHTML = h;
 };
-let medEdit = null;
+let medEdit = null, medInicial = '';
+const medRetrato = () => [...document.querySelectorAll('#detalheContent input, #detalheContent textarea')].map(i => i.value).join('|');
+function medFechar() {
+    if (medEdit && medRetrato() !== medInicial && !confirm('Fechar sem salvar? As quantidades digitadas serão perdidas.')) return;
+    fecharModal('modalDetalhe');
+}
 function editarMedicao(id) {
     const o = carregarOrc(), meds = dbObra('medicoes');
     const m = id ? dbUm('medicoes', id) : null;
@@ -3512,7 +3537,7 @@ function editarMedicao(id) {
         n++; const ant = medidoAntes(meds, medEdit, it.id), atual = n0(medEdit.itens[it.id]);
         return `<tr><td class="muted med-n">${g ? g + '.' + n : n}</td><td class="med-s">${esc(it.desc)}<div class="small muted">${it.codigo ? esc(it.codigo) + ' · ' : ''}<span data-dinheiro>${fmt(n0(it.preco) * f)}</span>/${esc(it.unid || 'un')}</div></td>
             <td class="n" data-l="Contratado">${fmtN(it.qtd, 3)}</td><td class="n" data-l="Anterior">${fmtN(ant, 3)}</td>
-            <td class="n med-q" data-l="Executado no período (${esc(it.unid || 'un')})"><input inputmode="decimal" aria-label="Quantidade executada: ${esc(it.desc)}" data-qtd data-item="${esc(it.id)}" value="${atual ? String(atual).replace('.', ',') : ''}" placeholder="0" oninput="medAtualiza()" style="width:80px;text-align:right;border:1px solid var(--borda);background:#fff;"></td>
+            <td class="n med-q" data-l="Executado no período (${esc(it.unid || 'un')})"><input inputmode="decimal" aria-label="Quantidade executada: ${esc(it.desc)}" data-qtd data-item="${esc(it.id)}" value="${atual ? String(atual).replace('.', ',') : ''}" placeholder="0" oninput="medAtualiza()"></td>
             <td class="n" data-l="Acumulado" id="medAc_${esc(it.id)}"></td><td class="n med-v" data-l="Valor (R$)" id="medVl_${esc(it.id)}"></td></tr>`;
     }).join('');
     $('detalheContent').innerHTML = `<div class="modal-title">📏 Medição nº ${String(medEdit.numero).padStart(2, '0')}</div>
@@ -3523,9 +3548,10 @@ function editarMedicao(id) {
         <div class="tabela-wrap"><table class="tab med"><thead><tr><th>#</th><th>Serviço</th><th class="n">Contrat.</th><th class="n">Anterior</th><th class="n">Período</th><th class="n">Acum. %</th><th class="n">Valor (R$)</th></tr></thead><tbody>${linhas}</tbody></table></div>
         <div class="totais" id="medTotais"></div>
         <div class="form-group" style="margin-top:10px;"><label>Observações</label><textarea id="medObs" style="min-height:50px;">${esc(medEdit.obs || '')}</textarea></div>
-        <button class="btn-primary" onclick="salvarMedicao()">SALVAR MEDIÇÃO</button>`;
+        <div class="med-pe"><div class="liq">Líquido a faturar<strong id="medLiq"></strong></div><button class="btn-outline" onclick="medFechar()">Fechar</button><button class="btn-primary" onclick="salvarMedicao()">SALVAR MEDIÇÃO</button></div>`;
+    $('modalDetalhe').classList.add('med-cheia');
     abrirModal('modalDetalhe');
-    medAtualiza();
+    medAtualiza(); medInicial = medRetrato();
 }
 function medAtualiza() {
     if (!medEdit) return;
@@ -3543,6 +3569,7 @@ function medAtualiza() {
     const ret = n0(num($('medRet').value));
     $('medTotais').innerHTML = `<div><span>Valor bruto do período</span><strong>${brl(tot)}</strong></div>${ret ? `<div><span>Retenção (${fmtN(ret)}%)</span><strong>− ${brl(tot * ret / 100)}</strong></div>` : ''}
         <div class="geral"><span>LÍQUIDO A FATURAR</span><strong>${brl(tot * (1 - ret / 100))}</strong></div>${excede.length ? `<div class="small" style="color:var(--vermelho);display:block;">⚠️ Acumulado acima do contratado em: ${esc(excede.join(', '))}</div>` : ''}`;
+    $('medLiq').textContent = brl(tot * (1 - ret / 100));
     medEdit._excede = excede.length;
 }
 function salvarMedicao() {
@@ -3556,7 +3583,7 @@ function salvarMedicao() {
     if (!dbSave('medicoes', medEdit)) return;
     medEdit = null; fecharModal('modalDetalhe'); renderAba(); mostrarToast('✅ Medição salva!');
 }
-FECHAMENTO.modalDetalhe = () => { medEdit = null; };
+FECHAMENTO.modalDetalhe = () => { medEdit = null; $('modalDetalhe').classList.remove('med-cheia'); };
 async function aprovarMedicao(id) {
     const m = dbUm('medicoes', id); if (!m || !podeGravar()) return;
     const a = await pedirAssinatura({ titulo: 'Aprovação do contratante / fiscal', nome: obraAtualObj().cliente || '' });
@@ -3657,27 +3684,108 @@ function cpfValido(c) {
     return dv(9) === +c[9] && dv(10) === +c[10];
 }
 const funcsObra = () => dbObra('funcionarios').filter(f => f.cargo !== undefined);
+// EMPREITEIROS — empresas contratadas que mandam a própria equipe. O cadastro fica na obra (obra.empreiteiros);
+// quem está em Contratos também aparece. O funcionário aponta para a empresa pelo nome (f.empresa) e não entra na folha.
+let equipeAba = 'propria';
+const chaveNome = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+function empreiteirosObra() {
+    const m = new Map(), ob = obraAtualObj() || {};
+    (ob.empreiteiros || []).forEach(e => m.set(chaveNome(e.nome), Object.assign({}, e, { cad: true })));
+    if (pode('contratos', 'ler')) dbObra('contratos').filter(c => c.tipo === 'empreiteiro' || c.tipo === 'servico').forEach(c => {
+        const k = chaveNome(c.contratado); if (!k) return;
+        const e = m.get(k); if (e) { e.ct = true; if (!e.tel) e.tel = c.tel; } else m.set(k, { nome: c.contratado, tel: c.tel, ct: true });
+    });
+    funcsObra().filter(f => f.empresa).forEach(f => { const k = chaveNome(f.empresa); if (!m.has(k)) m.set(k, { nome: f.empresa }); });
+    return [...m.values()].sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+}
+const funcsEmp = nome => funcsObra().filter(f => chaveNome(f.empresa) === chaveNome(nome) && f.empresa);
+async function editarEmpreiteiro(nome) {
+    if (!podeGravar()) return;
+    if (!pode('obras')) { semPermissao(); return; }
+    const e = nome ? empreiteirosObra().find(x => x.nome === nome) : null, equipe = e ? funcsEmp(e.nome) : [];
+    const v = await formulario({ titulo: e ? '✏️ ' + e.nome : '🤝 Novo empreiteiro', valores: e || {},
+        campos: [{ id: 'nome', label: 'Empresa / empreiteiro', req: true, maxlen: 120, placeholder: 'Ex: Eletrocom', readonly: !!(e && e.ct), hint: e && e.ct ? 'O nome vem da aba Contratos.' : '' },
+            { id: 'servico', label: 'Serviço', maxlen: 120, placeholder: 'Ex: Instalação elétrica' },
+            { id: 'resp', label: 'Responsável', maxlen: 120, linha: 'a' }, { id: 'tel', label: 'WhatsApp', tipo: 'tel', maxlen: 30, linha: 'a' },
+            { id: 'cnpj', label: 'CNPJ / CPF', maxlen: 20 }],
+        validar: x => empreiteirosObra().some(o => chaveNome(o.nome) === chaveNome(x.nome) && (!e || o.nome !== e.nome)) ? 'Este empreiteiro já está na lista.' : null,
+        excluir: e && e.cad && !equipe.length ? async () => {
+            if (modoDemo) { avisoDemo(); return false; }
+            if (!confirm('Excluir ' + e.nome + '?')) return false;
+            const o = dbUm('obras', obraAtual); o.empreiteiros = (o.empreiteiros || []).filter(x => chaveNome(x.nome) !== chaveNome(e.nome));
+            return !!dbSave('obras', o);
+        } : null });
+    if (!v) return;
+    if (!v.__excluido) {
+        const o = dbUm('obras', obraAtual), nomeN = String(v.nome).trim(), lista = (o.empreiteiros || []).filter(x => !e || chaveNome(x.nome) !== chaveNome(e.nome));
+        lista.push({ nome: nomeN, servico: v.servico || '', resp: v.resp || '', tel: v.tel || '', cnpj: v.cnpj || '' }); o.empreiteiros = lista;
+        if (!dbSave('obras', o)) return;
+        if (e && nomeN !== e.nome) equipe.forEach(f => dbSave('funcionarios', Object.assign({}, f, { empresa: nomeN })));
+    }
+    carregarObras(); equipeAba = 'emp'; renderAba(); mostrarToast(v.__excluido ? 'Empreiteiro excluído.' : '✅ Empreiteiro salvo!');
+}
+// lista recebida da empresa: uma pessoa por linha — Nome; Função; CPF
+function lerListaEquipe(txt, cargoPadrao) {
+    return String(txt || '').split(/\r?\n/).map(l => l.replace(/^\s*(?:\d{1,2}\s*[.)\-–]|[-•*])\s*/, '').trim()).filter(Boolean).map(l => {
+        const p = l.split(/\s*[;\t,|]\s*|\s+[-–]\s+/).map(x => x.trim()).filter(Boolean), out = { nome: '', cargo: '', cpf: '' };
+        p.forEach(x => {
+            const d = x.replace(/\D/g, '');
+            if (!out.cpf && d.length >= 9 && !/[a-z]{4}/i.test(x)) { out.cpf = x.replace(/^\s*cpf\s*:?\s*/i, ''); return; }
+            if (!out.nome) { out.nome = x.slice(0, 120); return; }
+            const c = CARGOS.find(k => chaveNome(k) === chaveNome(x)); if (!out.cargo) out.cargo = c || x.slice(0, 60);
+        });
+        if (!out.cargo) out.cargo = cargoPadrao;
+        if (/^\d{11}$/.test(out.cpf)) out.cpf = out.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+        return out;
+    }).filter(x => x.nome);
+}
+async function colarEquipe(nome) {
+    if (!podeGravar()) return;
+    if (!pode('funcionarios')) { semPermissao(); return; }
+    const v = await formulario({ titulo: '📋 Equipe — ' + nome, salvar: 'CADASTRAR EQUIPE', valores: { cargo: 'Eletricista', admissao: hojeISO() },
+        campos: [{ id: 'lista', label: 'Lista de funcionários', tipo: 'textarea', altura: 150, req: true, maxlen: 8000, placeholder: 'João da Silva; Eletricista; 000.000.000-00\nPedro Souza; Ajudante', hint: 'Uma pessoa por linha: nome; função; CPF. Função e CPF são opcionais.' },
+            { id: 'cargo', label: 'Função de quem vier sem função', tipo: 'select', opcoes: CARGOS, linha: 'a' }, { id: 'admissao', label: 'Início na obra', tipo: 'date', linha: 'a' }],
+        validar: x => { const l = lerListaEquipe(x.lista, x.cargo); if (!l.length) return 'Digite pelo menos um nome.'; const r = l.find(p => !cpfValido(p.cpf)); return r ? 'CPF inválido na linha de ' + r.nome + '. Corrija ou apague o CPF.' : null; } });
+    if (!v) return;
+    const ja = new Set(funcsEmp(nome).map(f => chaveNome(f.nome))); let n = 0, rep = 0;
+    for (const p of lerListaEquipe(v.lista, v.cargo)) {
+        if (ja.has(chaveNome(p.nome))) { rep++; continue; }
+        if (!dbSave('funcionarios', { obra_id: obraAtual, nome: p.nome, cargo: p.cargo, cpf: p.cpf, contrato: 'Terceirizado', empresa: nome, tipoValor: 'dia', valor: 0, admissao: v.admissao || hojeISO(), ativo: true, epis: [] })) break;
+        ja.add(chaveNome(p.nome)); n++;
+    }
+    renderAba(); mostrarToast(`✅ ${n} cadastrado(s) em ${nome}.${rep ? ' ' + rep + ' já estava(m) na lista.' : ''}`, 4000);
+}
+function pedirEquipe(nome) {
+    const e = empreiteirosObra().find(x => x.nome === nome) || {}, o = obraAtualObj(), p = perfilAtual();
+    const msg = `Olá${e.resp ? ', ' + e.resp.split(' ')[0] : ''}! Para liberar a equipe da ${nome} na obra ${o.nome}, me envie por favor a lista, uma pessoa por linha:\n\nNome; Função; CPF\n\nEnvie também o ASO e os certificados das NRs de cada um (NR-10 para eletricista, NR-35 para trabalho em altura).\n\n${[p.nome, p.empresa, p.tel].filter(Boolean).join('\n')}`;
+    let t = String(e.tel || '').replace(/\D/g, ''); if (t.length === 10 || t.length === 11) t = '55' + t;
+    window.open('https://wa.me/' + t + '?text=' + encodeURIComponent(msg), '_blank');
+}
 const presFunc = id => dbGet('presencas', { func_id: id });
 
 RENDER.equipe = el => {
     const hoje = hojeISO(), todos = funcsObra().sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
-    const ativos = todos.filter(f => f.ativo !== false), lista = mostrarDesligados ? todos : ativos;
+    const ativos = todos.filter(f => f.ativo !== false), visiveis = mostrarDesligados ? todos : ativos;
+    const sep = !modoServicos(), abaEmp = sep && equipeAba === 'emp', emps = sep ? empreiteirosObra() : [], lista = sep ? visiveis.filter(f => !f.empresa) : visiveis;
     const ids = new Set(todos.map(f => f.id)), presHoje = dbGet('presencas').filter(p => ids.has(p.func_id) && p.data === hoje);
     let h = `<div class="stats-row"><div class="stat-card"><div class="stat-num">${ativos.length}</div><div class="stat-label">Na equipe</div></div>
         <div class="stat-card" style="border-top-color:var(--verde)"><div class="stat-num" style="color:var(--verde)">${presHoje.filter(p => p.status === 'presente').length}</div><div class="stat-label">Presentes hoje</div></div>
         <div class="stat-card"><div class="stat-num" style="color:${presHoje.some(ehFalta) ? 'var(--vermelho)' : 'var(--cinza)'}">${presHoje.filter(ehFalta).length}</div><div class="stat-label">Faltas hoje</div></div></div>
         <button class="btn-primary" onclick="chamadaDia()" style="margin-bottom:8px;">✅ CHAMADA DO DIA</button>
         <button class="btn-dark" onclick="abrirPontoGps()" style="margin-bottom:8px;width:100%;">📍 PONTO POR GPS — link para a equipe</button>
-        <div class="btn-row" style="margin-bottom:12px;"><button class="btn-dark" onclick="editarFunc()">+ Funcionário</button><button class="btn-outline" onclick="folhaPeriodo()">💵 Folha do período</button></div>`;
+        `;
+    if (sep) h += `<div class="subabas"><button type="button" class="${abaEmp ? '' : 'on'}" onclick="equipeAba='propria';renderAba()">👷 Equipe própria (${ativos.filter(f => !f.empresa).length})</button><button type="button" class="${abaEmp ? 'on' : ''}" onclick="equipeAba='emp';renderAba()">🤝 Empreiteiros (${ativos.filter(f => f.empresa).length})</button></div>`;
+    h += abaEmp ? `<button class="btn-dark" style="width:100%;margin-bottom:12px;" onclick="editarEmpreiteiro()">+ Empreiteiro</button>`
+        : `<div class="btn-row" style="margin-bottom:12px;"><button class="btn-dark" onclick="editarFunc()">+ Funcionário</button><button class="btn-outline" onclick="folhaPeriodo()">💵 Folha do período</button></div>`;
     if (todos.length > ativos.length) h += `<label class="check small" style="margin-bottom:8px;"><input type="checkbox"${mostrarDesligados ? ' checked' : ''} onchange="mostrarDesligados=this.checked;renderAba()"> Mostrar desligados (${todos.length - ativos.length})</label>`;
-    h += `<div class="section-title">Equipe na obra</div>`;
-    if (!lista.length) h += '<div class="empty"><div class="icon">👷</div><h3>Nenhum funcionário cadastrado</h3><p>Cadastre a equipe para fazer a chamada do dia, preencher o efetivo do RDO e calcular a folha.</p></div>';
-    h += lista.map(f => {
+    if (!abaEmp) h += `<div class="section-title">Equipe na obra</div>`;
+    if (!abaEmp && !lista.length) h += '<div class="empty"><div class="icon">👷</div><h3>Nenhum funcionário cadastrado</h3><p>Cadastre a equipe para fazer a chamada do dia, preencher o efetivo do RDO e calcular a folha.</p></div>';
+    const cartao = f => {
         const pres = presFunc(f.id), mapa = Object.fromEntries(pres.map(p => [p.data, p]));
         const dias = []; for (let i = 13; i >= 0; i--) dias.push(addDias(hoje, -i));
         return `<div class="func-card${f.ativo === false ? ' desligado' : ''}"><div class="func-avatar">${EMOJI_CARGO[f.cargo] || '👷'}</div><div class="func-info">
             <div class="item-topo" style="margin-bottom:2px;"><div class="item-titulo">${esc(f.nome)}</div><button class="btn-icon" onclick="editarFunc(${jsArg(f.id)})" aria-label="Editar">✏️</button></div>
-            <div class="small muted">${esc(f.cargo)} · ${esc(f.contrato || '')} · ${brl(f.valor)}/${tipoValor(f) === 'mes' ? 'mês' : 'dia'}${f.ativo === false ? ' · <b>desligado' + (f.desligamento ? ' em ' + fmtDate(f.desligamento) : '') + '</b>' : ''}</div>
+            <div class="small muted">${esc(f.cargo)} · ${f.empresa ? '🤝 ' + esc(f.empresa) : `${esc(f.contrato || '')} · ${brl(f.valor)}/${tipoValor(f) === 'mes' ? 'mês' : 'dia'}`}${f.ativo === false ? ' · <b>desligado' + (f.desligamento ? ' em ' + fmtDate(f.desligamento) : '') + '</b>' : ''}</div>
             ${mapa[hoje] && mapa[hoje].origem === 'gps' ? `<div class="small" style="color:var(--verde);font-weight:600;">📍 Hoje pelo GPS: entrada ${esc(mapa[hoje].entrada || '—')}${mapa[hoje].saida ? ' · saída ' + esc(mapa[hoje].saida) : ''}${mapa[hoje].gps_entrada ? ' · a ' + mapa[hoje].gps_entrada.dist + ' m' : ''}</div>` : ''}
             ${f.tel ? `<div class="small"><a href="tel:${esc(String(f.tel).replace(/[^\d+]/g, ''))}" style="color:var(--azul);">📱 ${esc(f.tel)}</a></div>` : ''}
             ${(f.epis || []).length ? `<div style="margin-top:4px;">${f.epis.map(e => `<span class="epi-tag">✓ ${esc(e)}</span>`).join('')}</div>` : `<div class="small" style="color:var(--amarelo);margin-top:4px;">⚠️ Nenhum EPI registrado</div>`}
@@ -3686,24 +3794,32 @@ RENDER.equipe = el => {
                 return `<div class="presenca-dia ${s ? s[1] : 'vazio'}" title="${fmtDate(d)}${p ? ': ' + esc(situacaoPonto(p)) : ''}">${+d.slice(8)}</div>`; }).join('')}</div>
             ${f.ativo !== false ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;"><button class="btn-sm btn-sm-red" onclick="registrarPonto(${jsArg(f.id)})">📅 Ponto</button><button class="btn-sm btn-sm-dark" onclick="historicoFunc(${jsArg(f.id)})">📊 Histórico</button></div>` : ''}
             </div></div>`;
-    }).join('');
+    };
+    if (!abaEmp) h += lista.map(cartao).join('');
+    else if (!emps.length) h += '<div class="empty"><div class="icon">🤝</div><h3>Nenhum empreiteiro cadastrado</h3><p>Cadastre a empresa contratada e depois a equipe que ela mandou. Essas pessoas entram na chamada, no RDO e no DDS, mas não na sua folha.</p></div>';
+    else h += emps.map(e => { const l = visiveis.filter(f => f.empresa && chaveNome(f.empresa) === chaveNome(e.nome)), na = jsArg(e.nome);
+        return `<div class="section-title">${esc(e.nome)}</div><div class="item-card"><div class="item-topo"><div><div class="item-titulo">🤝 ${esc(e.nome)}</div><div class="small muted">${[e.servico, e.resp, e.tel, e.cnpj].filter(Boolean).map(esc).join(' · ') || 'Sem dados de contato'}</div><div class="small" style="margin-top:3px;"><b>${l.filter(f => f.ativo !== false).length}</b> na obra · <b>${presHoje.filter(p => p.status === 'presente' && l.some(f => f.id === p.func_id)).length}</b> presente(s) hoje</div></div><button class="btn-icon" onclick="editarEmpreiteiro(${na})" aria-label="Editar empreiteiro">✏️</button></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"><button class="btn-sm btn-sm-red" onclick="editarFunc(null,${na})">+ Funcionário</button><button class="btn-sm btn-sm-dark" onclick="colarEquipe(${na})">📋 Colar lista</button><button class="btn-sm btn-sm-green" onclick="pedirEquipe(${na})">📲 Pedir a lista</button></div></div>`
+            + (l.map(cartao).join('') || '<div class="small muted" style="padding:4px 2px 12px;">Nenhum funcionário cadastrado desta empresa.</div>'); }).join('');
     el.innerHTML = h;
 };
-async function editarFunc(id) {
+async function editarFunc(id, empresa) {
     const f = id ? dbUm('funcionarios', id) : null;
     if (!f && !podeGravar()) return;
+    const emps = modoServicos() ? [] : empreiteirosObra();
     const v = await formulario({
-        titulo: f ? '✏️ ' + f.nome : '👷 Novo funcionário', valores: f ? Object.assign({ tipoValor: tipoValor(f), ativo: f.ativo !== false }, f) : { cargo: modoServicos() ? 'Auxiliar de limpeza' : 'Pedreiro', contrato: modoServicos() ? 'CLT' : 'Autônomo', tipoValor: 'dia', admissao: hojeISO(), ativo: true, epis: ['Capacete', 'Botina com bico'] },
+        titulo: f ? '✏️ ' + f.nome : empresa ? '👷 Novo funcionário — ' + empresa : '👷 Novo funcionário', valores: f ? Object.assign({ tipoValor: tipoValor(f), ativo: f.ativo !== false }, f) : { cargo: modoServicos() ? 'Auxiliar de limpeza' : 'Pedreiro', contrato: modoServicos() ? 'CLT' : 'Autônomo', empresa: empresa || '', tipoValor: 'dia', admissao: hojeISO(), ativo: true, epis: ['Capacete', 'Botina com bico'] },
         campos: [
             { id: 'nome', label: 'Nome completo', req: true, maxlen: 120 },
-            { id: 'cargo', label: 'Função', tipo: 'select', opcoes: CARGOS, linha: 'a' },
-            { id: 'contrato', label: 'Contrato', tipo: 'select', opcoes: ['CLT', 'Autônomo', 'Diarista', 'Empreiteiro', 'Terceirizado', 'MEI'], linha: 'a' },
+            ...(emps.length ? [{ id: 'empresa', label: 'Trabalha para', tipo: 'select', opcoes: [['', 'Minha equipe']].concat(emps.map(e => [e.nome, '🤝 ' + e.nome])), hint: 'Funcionário de empreiteiro não entra na sua folha.' }] : []),
+            { id: 'cargo', label: 'Função', tipo: 'select', opcoes: f && f.cargo && !CARGOS.includes(f.cargo) ? [f.cargo].concat(CARGOS) : CARGOS, linha: 'a' },
+            { id: 'contrato', label: 'Contrato', tipo: 'select', opcoes: ['CLT', 'Autônomo', 'Diarista', 'Empreiteiro', 'Terceirizado', 'MEI'], linha: 'a', se: x => !x.empresa },
             { id: 'cpf', label: 'CPF', placeholder: '000.000.000-00', linha: 'b', maxlen: 14 },
             { id: 'tel', label: 'Telefone', placeholder: '(11) 99999-9999', tipo: 'tel', linha: 'b', maxlen: 30 },
             { id: 'pin', label: 'PIN do ponto por GPS', tipo: 'tel', placeholder: f && f.pin_hash ? '•••• definido — digite para trocar' : '4 números (ex: 4821)', maxlen: 4,
               hint: 'O funcionário usa este PIN para registrar a entrada e a saída pelo link do ponto (aba Equipe → Ponto por GPS).' },
-            { id: 'tipoValor', label: 'Remuneração', tipo: 'select', opcoes: [['dia', 'Por dia (diária)'], ['mes', 'Mensal (salário)']], linha: 'c' },
-            { id: 'valor', label: 'Valor (R$)', tipo: 'number', min: 0, step: '0.01', linha: 'c' },
+            { id: 'tipoValor', label: 'Remuneração', tipo: 'select', opcoes: [['dia', 'Por dia (diária)'], ['mes', 'Mensal (salário)']], linha: 'c', se: x => !x.empresa },
+            { id: 'valor', label: 'Valor (R$)', tipo: 'number', min: 0, step: '0.01', linha: 'c', se: x => !x.empresa },
             { id: 'admissao', label: 'Início na obra', tipo: 'date' },
             { id: 'epis', label: 'EPIs entregues', tipo: 'checks', opcoes: EPIS },
             { id: 'qual_tit', tipo: 'html', html: '<label style="margin-top:4px;">🎓 Treinamentos e ASO — validade</label><div class="hint">Preencha a data de vencimento do que o funcionário tem; deixe em branco o que não se aplica. O app avisa 30 dias antes.</div>' },
@@ -3729,6 +3845,7 @@ async function editarFunc(id) {
     if (!v.__excluido) {
         if (v.ativo == null) v.ativo = true;
         if (v.ativo) v.desligamento = null; else if (!v.desligamento) v.desligamento = hojeISO();
+        if (v.empresa) Object.assign(v, { contrato: 'Terceirizado', tipoValor: 'dia', valor: 0 });
         const pin = v.pin; delete v.pin;
         const salvo = dbSave('funcionarios', Object.assign({}, f || { obra_id: obraAtual }, v));
         if (!salvo) return;
@@ -3738,7 +3855,7 @@ async function editarFunc(id) {
 }
 function chamadaDia(data) {
     if (!podeGravar()) return;
-    const funcs = funcsObra().filter(f => f.ativo !== false).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+    const funcs = funcsObra().filter(f => f.ativo !== false).sort((a, b) => String(a.empresa || '').localeCompare(String(b.empresa || '')) || String(a.nome).localeCompare(String(b.nome)));
     if (!funcs.length) { alert('Cadastre a equipe primeiro.'); return; }
     data = data || hojeISO();
     const idsF = new Set(funcs.map(f => f.id));
@@ -3755,7 +3872,7 @@ function chamadaDia(data) {
         <div class="form-group" id="chFerBox"${tipo === 'feriado' ? '' : ' hidden'}><label for="chFer">Nome do feriado</label><input type="text" id="chFer" maxlength="60" placeholder="Ex: Aniversário da cidade" value="${esc(nomeFer)}"></div>
         <div class="hint" id="chDica"${tipo === 'normal' ? ' hidden' : ''} style="margin-bottom:8px;">Quem não trabalhou fica como <b>Folga</b> (não conta falta). Quem trabalhou, marque <b>Presente</b>.</div>
         <div class="btn-row" style="margin-bottom:6px;"><button class="btn-sm btn-sm-green" onclick="document.querySelectorAll('#chLista select').forEach(s=>s.value='presente')">Todos presentes</button><button class="btn-sm btn-sm-dark" onclick="document.querySelectorAll('#chLista select').forEach(s=>s.value='folga')">Todos de folga</button><button class="btn-sm btn-sm-gray" onclick="document.querySelectorAll('#chLista select').forEach(s=>s.value='')">Limpar</button></div>
-        <div id="chLista">${funcs.map(f => `<div class="chamada-row"><div><strong>${esc(f.nome)}</strong><div class="small muted">${esc(f.cargo)}</div></div>
+        <div id="chLista">${funcs.map(f => `<div class="chamada-row"><div><strong>${esc(f.nome)}</strong><div class="small muted">${esc(f.cargo)}${f.empresa ? ' · 🤝 ' + esc(f.empresa) : ''}</div></div>
             <select data-func="${esc(f.id)}"${pres[f.id] ? '' : ' data-novo'}><option value="">— sem registro</option>${Object.entries(ST_PRES).map(([k, [l]]) => `<option value="${k}"${pres[f.id] && pres[f.id].status === k ? ' selected' : (!pres[f.id] && k === padrao ? ' selected' : '')}>${l}</option>`).join('')}</select></div>`).join('')}</div>
         <button class="btn-primary" style="margin-top:12px;" onclick="salvarChamada()">SALVAR CHAMADA</button>`;
     abrirModal('modalDetalhe');
@@ -3835,7 +3952,7 @@ async function folhaPeriodo() {
             { id: 'i', tipo: 'html', html: '<div class="hint">Diaristas: dias presentes × diária + horas extras. Mensalistas aparecem com faltas no período (salário é pago pela folha da empresa).</div>' }],
         validar: x => x.fim < x.ini ? 'Período inválido.' : null });
     if (!v) return;
-    const funcs = funcsObra(), linhas = [];
+    const funcs = funcsObra().filter(f => !f.empresa), linhas = [];
     funcs.forEach(f => {
         const p = presFunc(f.id).filter(x => x.data >= v.ini && x.data <= v.fim); if (!p.length && f.ativo === false) return;
         const dias = p.filter(x => x.status === 'presente').length, faltas = p.filter(ehFalta).length, rd = resumoDias(p), he = p.reduce((s, x) => s + n0(x.horasExtra), 0);
@@ -4987,7 +5104,7 @@ async function gerarRelatorio() {
     if (sec.includes('equipe')) {
         const funcs = funcsObra();
         if (funcs.length) h += `<div class="doc-sec">Equipe e presença no período</div><table class="doc-tab"><thead><tr><th>Funcionário</th><th>Função</th><th>Contrato</th><th class="n">Presenças</th><th class="n">Sáb/Dom/Fer</th><th class="n">Folgas</th><th class="n">Faltas</th><th class="n">H.E.</th><th>EPIs</th></tr></thead><tbody>${funcs.map(f => { const p = presFunc(f.id).filter(x => noP(x.data)), pr = p.filter(x => x.status === 'presente'), rd = resumoDias(p);
-            return `<tr><td>${esc(f.nome)}${f.ativo === false ? ' (desligado)' : ''}</td><td>${esc(f.cargo)}</td><td>${esc(f.contrato || '')}</td><td class="n">${pr.length}</td><td class="n">${rd.sabado}/${rd.domingo}/${rd.feriado}</td><td class="n">${rd.folga}</td><td class="n">${p.filter(ehFalta).length}</td><td class="n">${fmtN(pr.reduce((s, x) => s + n0(x.horasExtra), 0), 1)}</td><td>${esc((f.epis || []).join(', ') || '—')}</td></tr>`; }).join('')}</tbody></table>`;
+            return `<tr><td>${esc(f.nome)}${f.ativo === false ? ' (desligado)' : ''}</td><td>${esc(f.cargo)}</td><td>${esc(f.empresa || f.contrato || '')}</td><td class="n">${pr.length}</td><td class="n">${rd.sabado}/${rd.domingo}/${rd.feriado}</td><td class="n">${rd.folga}</td><td class="n">${p.filter(ehFalta).length}</td><td class="n">${fmtN(pr.reduce((s, x) => s + n0(x.horasExtra), 0), 1)}</td><td>${esc((f.epis || []).join(', ') || '—')}</td></tr>`; }).join('')}</tbody></table>`;
     }
     if (sec.includes('estoque')) {
         const mats = dbObra('materiais'), movs = dbObra('movimentos');
