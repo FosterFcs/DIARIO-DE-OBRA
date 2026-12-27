@@ -192,7 +192,8 @@
         .ins-cap{display:block;font-size:11px;color:var(--cinza);margin:0;text-transform:none;letter-spacing:0;font-weight:500;}
         .ins-cap input{width:100%;margin-top:2px;}
         .ins-cap strong{display:block;font-size:13px;color:var(--grafite);padding:12px 0;}
-        table.tab{font:inherit;color:var(--grafite);text-align:left;text-transform:none;letter-spacing:0;cursor:auto;background:none;}
+        table.tab{font:inherit;color:var(--grafite);text-align:left;text-transform:none;letter-spacing:0;cursor:auto;background:none;white-space:normal;padding:0;margin:0;border:0;}
+        table.tab:hover{color:var(--grafite);background:none;}
         .ins-linha{border:1px solid var(--borda);border-radius:10px;padding:8px;margin-bottom:8px;background:#fff;}
         .item-card{background:white;border-radius:4px;padding:13px 14px;margin-bottom:8px;border:1px solid var(--borda);border-left:3px solid var(--vermelho);}
         .item-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;}
@@ -322,6 +323,22 @@
         table.tab input{border:1px solid transparent;padding:6px 5px;font-size:13px;background:transparent;border-radius:3px;}
         table.tab input:focus{border-color:var(--vermelho);background:#fff;box-shadow:none;}
         table.tab tfoot td{font-weight:700;background:#fafafa;padding:8px 6px;}
+        /* medição no celular: cada serviço vira um bloco, sem rolagem lateral */
+        @media(max-width:600px){
+            table.med,table.med tbody{display:block;}
+            table.med thead{display:none;}
+            table.med tr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;padding:10px;border-bottom:1px solid var(--borda);}
+            table.med tr.grupo{display:block;padding:0;}
+            table.med tr.grupo td{display:block;}
+            table.med td{border:0;padding:0;}
+            table.med td.med-n{display:none;}
+            table.med td.med-s{grid-column:1/-1;font-size:13px;}
+            table.med td.n{text-align:left;}
+            table.med td[data-l]::before{content:attr(data-l);display:block;font-size:10px;color:var(--cinza);}
+            table.med td.med-q{grid-column:1/3;grid-row:3;}
+            table.med td.med-v{grid-column:3;grid-row:3;align-self:center;font-weight:700;}
+            table.med td.med-q input{width:100%!important;font-size:16px;padding:9px 10px;}
+        }
         .totais{background:white;border:1px solid var(--borda);border-radius:4px;padding:12px 14px;margin-top:10px;font-size:13px;}
         .totais div{display:flex;justify-content:space-between;padding:3px 0;}
         .totais .geral{font-family:'Oswald',sans-serif;font-size:18px;color:var(--vermelho);border-top:2px solid var(--grafite);margin-top:6px;padding-top:8px;}
@@ -3493,17 +3510,17 @@ function editarMedicao(id) {
     const linhas = o.itens.map(it => {
         if (it.tipo === 'grupo') { g++; n = 0; return `<tr class="grupo"><td colspan="7">${g} — ${esc(it.desc)}</td></tr>`; }
         n++; const ant = medidoAntes(meds, medEdit, it.id), atual = n0(medEdit.itens[it.id]);
-        return `<tr><td class="muted">${g ? g + '.' + n : n}</td><td>${esc(it.desc)}<div class="small muted">${esc(it.codigo || '')} · <span data-dinheiro>${fmt(n0(it.preco) * f)}</span>/${esc(it.unid || 'un')}</div></td>
-            <td class="n">${fmtN(it.qtd, 3)}</td><td class="n">${fmtN(ant, 3)}</td>
-            <td class="n"><input inputmode="decimal" data-qtd data-item="${esc(it.id)}" value="${atual ? String(atual).replace('.', ',') : ''}" placeholder="0" oninput="medAtualiza()" style="width:80px;text-align:right;border:1px solid var(--borda);background:#fff;"></td>
-            <td class="n" id="medAc_${esc(it.id)}"></td><td class="n" id="medVl_${esc(it.id)}"></td></tr>`;
+        return `<tr><td class="muted med-n">${g ? g + '.' + n : n}</td><td class="med-s">${esc(it.desc)}<div class="small muted">${it.codigo ? esc(it.codigo) + ' · ' : ''}<span data-dinheiro>${fmt(n0(it.preco) * f)}</span>/${esc(it.unid || 'un')}</div></td>
+            <td class="n" data-l="Contratado">${fmtN(it.qtd, 3)}</td><td class="n" data-l="Anterior">${fmtN(ant, 3)}</td>
+            <td class="n med-q" data-l="Executado no período (${esc(it.unid || 'un')})"><input inputmode="decimal" aria-label="Quantidade executada: ${esc(it.desc)}" data-qtd data-item="${esc(it.id)}" value="${atual ? String(atual).replace('.', ',') : ''}" placeholder="0" oninput="medAtualiza()" style="width:80px;text-align:right;border:1px solid var(--borda);background:#fff;"></td>
+            <td class="n" data-l="Acumulado" id="medAc_${esc(it.id)}"></td><td class="n med-v" data-l="Valor (R$)" id="medVl_${esc(it.id)}"></td></tr>`;
     }).join('');
     $('detalheContent').innerHTML = `<div class="modal-title">📏 Medição nº ${String(medEdit.numero).padStart(2, '0')}</div>
         <div class="form-row3"><div class="form-group"><label>Início do período</label><input type="date" id="medIni" value="${esc(medEdit.inicio)}"></div>
             <div class="form-group"><label>Fim do período</label><input type="date" id="medFim" value="${esc(medEdit.fim)}"></div>
             <div class="form-group"><label>Retenção (%)</label><input type="text" inputmode="decimal" id="medRet" value="${esc(medEdit.retencao ? String(medEdit.retencao).replace('.', ',') : '')}" placeholder="0" oninput="medAtualiza()"></div></div>
         <div class="hint" style="margin-bottom:8px;">Informe a <b>quantidade executada neste período</b> em cada item. Anterior = soma das medições anteriores.</div>
-        <div class="tabela-wrap"><table class="tab"><thead><tr><th>#</th><th>Serviço</th><th class="n">Contrat.</th><th class="n">Anterior</th><th class="n">Período</th><th class="n">Acum. %</th><th class="n">Valor (R$)</th></tr></thead><tbody>${linhas}</tbody></table></div>
+        <div class="tabela-wrap"><table class="tab med"><thead><tr><th>#</th><th>Serviço</th><th class="n">Contrat.</th><th class="n">Anterior</th><th class="n">Período</th><th class="n">Acum. %</th><th class="n">Valor (R$)</th></tr></thead><tbody>${linhas}</tbody></table></div>
         <div class="totais" id="medTotais"></div>
         <div class="form-group" style="margin-top:10px;"><label>Observações</label><textarea id="medObs" style="min-height:50px;">${esc(medEdit.obs || '')}</textarea></div>
         <button class="btn-primary" onclick="salvarMedicao()">SALVAR MEDIÇÃO</button>`;
