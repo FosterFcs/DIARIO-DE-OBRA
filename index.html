@@ -838,7 +838,7 @@
 // FOSTER OBRAS — núcleo: utilidades, dados (nuvem + aparelho), fotos,
 // assinatura, formulários, documentos para impressão e navegação.
 // =====================================================================
-const VERSAO_APP = '4.6 · 27/12/2026';
+const VERSAO_APP = '4.7 · 27/12/2026';
 
 // ===== UTILIDADES =====
 const $ = id => document.getElementById(id);
@@ -3620,6 +3620,11 @@ function rotuloDia(p) {
     const nome = t === 'feriado' ? p.feriado_nome || feriadoNacional(p.data) : '';
     return TIPOS_DIA.find(x => x[0] === t)[1] + (nome ? ' — ' + nome : '');
 }
+// Campo Situação do ponto individual: junta a situação com o tipo do dia ("presente_sabado", "folga_feriado"…)
+const SITUACOES = [['presente', '✅ Presente'], ['presente_sabado', '✅ Sábado — trabalhou'], ['presente_domingo', '✅ Domingo — trabalhou'], ['presente_feriado', '✅ Feriado — trabalhou'],
+    ['folga', '🏖️ Folga'], ['folga_sabado', '🏖️ Sábado — folga'], ['folga_domingo', '🏖️ Domingo — folga'], ['folga_feriado', '🏖️ Feriado — folga'],
+    ['ausente', ST_PRES.ausente[0]], ['falta', ST_PRES.falta[0]]];
+const chaveSit = (status, tipo) => tipo !== 'normal' && (status === 'presente' || status === 'folga') ? status + '_' + tipo : status;
 const situacaoPonto = p => { const r = rotuloDia(p); return (ST_PRES[p.status] || ST_PRES.presente)[0] + (r ? ' · ' + r : ''); };
 function resumoDias(lista) {
     const c = { sabado: 0, domingo: 0, feriado: 0, folga: 0 };
@@ -3773,16 +3778,17 @@ async function registrarPonto(funcId, data) {
     data = data || hojeISO();
     const p = dbUm('presencas', 'pres_' + funcId + '_' + data);
     let dataAnt = data;
-    const v = await formulario({ titulo: '📅 Ponto — ' + f.nome, valores: p ? Object.assign({}, p, { tipo_dia: tipoDia(p), feriado_nome: p.feriado_nome || feriadoNacional(p.data) }) : { data, status: 'presente', tipo_dia: tipoDiaData(data), feriado_nome: feriadoNacional(data), entrada: '07:00', saida: '17:00' },
-        aoMudar: x => { if (!x.data || x.data === dataAnt) return; dataAnt = x.data; $('ff_tipo_dia').value = tipoDiaData(x.data); $('ff_feriado_nome').value = feriadoNacional(x.data); formVisibilidade(); },
-        campos: [{ id: 'data', label: 'Data', tipo: 'date', req: true, linha: 'a', max: hojeISO() }, { id: 'status', label: 'Situação', tipo: 'select', opcoes: Object.entries(ST_PRES).map(([k, [l]]) => [k, l]), linha: 'a' },
-            { id: 'tipo_dia', label: 'Tipo do dia', tipo: 'select', opcoes: TIPOS_DIA, hint: 'Trabalhou no sábado, domingo ou feriado: Presente. Não trabalhou: Folga.' },
-            { id: 'feriado_nome', label: 'Nome do feriado', placeholder: 'Ex: Aniversário da cidade', maxlen: 60, se: x => x.tipo_dia === 'feriado' },
-            { id: 'entrada', label: 'Entrada', tipo: 'time', linha: 'b', se: x => x.status === 'presente' }, { id: 'saida', label: 'Saída', tipo: 'time', linha: 'b', se: x => x.status === 'presente' },
-            { id: 'horasExtra', label: 'Horas extras', tipo: 'number', min: 0, max: 12, step: '0.5', se: x => x.status === 'presente' },
+    const v = await formulario({ titulo: '📅 Ponto — ' + f.nome, valores: p ? Object.assign({}, p, { status: chaveSit(p.status, tipoDia(p)), feriado_nome: p.feriado_nome || feriadoNacional(p.data) }) : { data, status: chaveSit('presente', tipoDiaData(data)), feriado_nome: feriadoNacional(data), entrada: '07:00', saida: '17:00' },
+        aoMudar: x => { if (!x.data || x.data === dataAnt) return; dataAnt = x.data; $('ff_status').value = chaveSit(x.status.split('_')[0], tipoDiaData(x.data)); $('ff_feriado_nome').value = feriadoNacional(x.data); formVisibilidade(); },
+        campos: [{ id: 'data', label: 'Data', tipo: 'date', req: true, max: hojeISO() }, { id: 'status', label: 'Situação', tipo: 'select', opcoes: SITUACOES },
+            { id: 'feriado_nome', label: 'Nome do feriado', placeholder: 'Ex: Aniversário da cidade', maxlen: 60, se: x => /_feriado$/.test(x.status) },
+            { id: 'entrada', label: 'Entrada', tipo: 'time', linha: 'b', se: x => /^presente/.test(x.status) }, { id: 'saida', label: 'Saída', tipo: 'time', linha: 'b', se: x => /^presente/.test(x.status) },
+            { id: 'horasExtra', label: 'Horas extras', tipo: 'number', min: 0, max: 12, step: '0.5', se: x => /^presente/.test(x.status) },
             { id: 'obs', label: 'Observação', placeholder: 'Ex: atestado médico, saiu mais cedo', maxlen: 200 }],
         validar: x => x.data > hojeISO() ? 'Não é possível registrar ponto em data futura.' : null });
     if (!v) return;
+    const [st, td] = v.status.split('_'), igual = p && p.data === v.data && v.status === chaveSit(p.status, tipoDia(p));
+    v.status = st; v.tipo_dia = igual ? tipoDia(p) : td || tipoDiaData(v.data);
     if (v.tipo_dia !== 'feriado') v.feriado_nome = '';
     if (v.status !== 'presente') Object.assign(v, { entrada: '', saida: '', horasExtra: 0 });
     const id = 'pres_' + funcId + '_' + v.data;
