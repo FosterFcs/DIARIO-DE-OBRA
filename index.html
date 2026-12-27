@@ -278,6 +278,10 @@
         .presenca-dia.presente{background:var(--verde);color:white;}
         .presenca-dia.ausente{background:#fef3c7;color:var(--amarelo);}
         .presenca-dia.falta{background:#fee2e2;color:var(--vermelho);}
+        .presenca-dia.folga{background:#dbeafe;color:#1e40af;}
+        .dia-abas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#eef0f4;padding:4px;border-radius:8px;margin-bottom:10px;}
+        .dia-abas button{border:0;background:none;border-radius:6px;padding:9px 2px;font-size:12px;font-weight:700;color:#444;cursor:pointer;}
+        .dia-abas button[aria-pressed="true"]{background:var(--vermelho);color:white;}
         .presenca-dia.vazio{background:#f5f5f5;color:#ccc;}
         .epi-tag{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:3px;font-size:10px;font-weight:700;margin:2px 2px 0 0;background:#dcfce7;color:var(--verde);}
         .chamada-row{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0;font-size:13px;}
@@ -834,7 +838,7 @@
 // FOSTER OBRAS — núcleo: utilidades, dados (nuvem + aparelho), fotos,
 // assinatura, formulários, documentos para impressão e navegação.
 // =====================================================================
-const VERSAO_APP = '4.5 · 19/12/2026';
+const VERSAO_APP = '4.6 · 27/12/2026';
 
 // ===== UTILIDADES =====
 const $ = id => document.getElementById(id);
@@ -3594,7 +3598,34 @@ function qualifStatus(f, hoje) {
     return QUALIF.filter(([k]) => f[k]).map(([k, l]) => ({ k, l, ate: f[k], st: f[k] < hoje ? 'vencido' : f[k] <= em30 ? 'vence' : 'ok' }));
 }
 const EPIS = ['Capacete', 'Óculos', 'Luvas', 'Botina com bico', 'Colete refletivo', 'Protetor auricular', 'Cinto paraquedista', 'Máscara PFF2', 'Uniforme'];
-const ST_PRES = { presente: ['✅ Presente', 'presente', '✓'], ausente: ['📄 Falta justificada', 'ausente', 'J'], falta: ['❌ Falta', 'falta', 'F'] };
+const ST_PRES = { presente: ['✅ Presente', 'presente', '✓'], ausente: ['📄 Falta justificada', 'ausente', 'J'], falta: ['❌ Falta', 'falta', 'F'], folga: ['🏖️ Folga', 'folga', '–'] };
+const ehFalta = p => p.status === 'falta' || p.status === 'ausente';
+// Tipo do dia no ponto: vem do calendário e pode ser trocado na chamada ou no ponto (feriado municipal, por exemplo)
+const TIPOS_DIA = [['normal', 'Dia normal'], ['sabado', 'Sábado'], ['domingo', 'Domingo'], ['feriado', 'Feriado']];
+const FERIADOS_FIXOS = { '01-01': 'Confraternização Universal', '04-21': 'Tiradentes', '05-01': 'Dia do Trabalho', '09-07': 'Independência do Brasil', '10-12': 'Nossa Senhora Aparecida', '11-02': 'Finados', '11-15': 'Proclamação da República', '11-20': 'Consciência Negra', '12-25': 'Natal' };
+function pascoa(a) {
+    const b = Math.floor(a / 100), c = a % 100, g = a % 19, k = Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3), h = (19 * g + b - Math.floor(b / 4) - k + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((g + 11 * h + 22 * l) / 451), t = h + l - 7 * m + 114;
+    return a + '-' + String(Math.floor(t / 31)).padStart(2, '0') + '-' + String(t % 31 + 1).padStart(2, '0');
+}
+function feriadoNacional(iso) {
+    const n = FERIADOS_FIXOS[iso.slice(5)];
+    if (n && !(iso.slice(5) === '11-20' && iso < '2024')) return n;
+    return iso === addDias(pascoa(+iso.slice(0, 4)), -2) ? 'Sexta-feira Santa' : '';
+}
+function tipoDiaData(iso) { if (feriadoNacional(iso)) return 'feriado'; const w = new Date(iso + 'T12:00').getDay(); return w === 6 ? 'sabado' : w === 0 ? 'domingo' : 'normal'; }
+const tipoDia = p => p.tipo_dia || tipoDiaData(p.data);
+function rotuloDia(p) {
+    const t = tipoDia(p); if (t === 'normal') return '';
+    const nome = t === 'feriado' ? p.feriado_nome || feriadoNacional(p.data) : '';
+    return TIPOS_DIA.find(x => x[0] === t)[1] + (nome ? ' — ' + nome : '');
+}
+const situacaoPonto = p => { const r = rotuloDia(p); return (ST_PRES[p.status] || ST_PRES.presente)[0] + (r ? ' · ' + r : ''); };
+function resumoDias(lista) {
+    const c = { sabado: 0, domingo: 0, feriado: 0, folga: 0 };
+    lista.forEach(p => { if (p.status === 'folga') c.folga++; else if (p.status === 'presente' && tipoDia(p) !== 'normal') c[tipoDia(p)]++; });
+    return c;
+}
 let mostrarDesligados = false;
 const tipoValor = f => f.tipoValor || (f.contrato === 'CLT' ? 'mes' : 'dia');
 function cpfValido(c) {
@@ -3612,7 +3643,7 @@ RENDER.equipe = el => {
     const ids = new Set(todos.map(f => f.id)), presHoje = dbGet('presencas').filter(p => ids.has(p.func_id) && p.data === hoje);
     let h = `<div class="stats-row"><div class="stat-card"><div class="stat-num">${ativos.length}</div><div class="stat-label">Na equipe</div></div>
         <div class="stat-card" style="border-top-color:var(--verde)"><div class="stat-num" style="color:var(--verde)">${presHoje.filter(p => p.status === 'presente').length}</div><div class="stat-label">Presentes hoje</div></div>
-        <div class="stat-card"><div class="stat-num" style="color:${presHoje.some(p => p.status !== 'presente') ? 'var(--vermelho)' : 'var(--cinza)'}">${presHoje.filter(p => p.status !== 'presente').length}</div><div class="stat-label">Faltas hoje</div></div></div>
+        <div class="stat-card"><div class="stat-num" style="color:${presHoje.some(ehFalta) ? 'var(--vermelho)' : 'var(--cinza)'}">${presHoje.filter(ehFalta).length}</div><div class="stat-label">Faltas hoje</div></div></div>
         <button class="btn-primary" onclick="chamadaDia()" style="margin-bottom:8px;">✅ CHAMADA DO DIA</button>
         <button class="btn-dark" onclick="abrirPontoGps()" style="margin-bottom:8px;width:100%;">📍 PONTO POR GPS — link para a equipe</button>
         <div class="btn-row" style="margin-bottom:12px;"><button class="btn-dark" onclick="editarFunc()">+ Funcionário</button><button class="btn-outline" onclick="folhaPeriodo()">💵 Folha do período</button></div>`;
@@ -3630,7 +3661,7 @@ RENDER.equipe = el => {
             ${(f.epis || []).length ? `<div style="margin-top:4px;">${f.epis.map(e => `<span class="epi-tag">✓ ${esc(e)}</span>`).join('')}</div>` : `<div class="small" style="color:var(--amarelo);margin-top:4px;">⚠️ Nenhum EPI registrado</div>`}
             ${qualifStatus(f).length ? `<div>${qualifStatus(f).map(q => `<span class="qual-tag" style="background:${q.st === 'vencido' ? '#fee2e2;color:var(--vermelho)' : q.st === 'vence' ? '#fef3c7;color:#92400e' : '#e0f2fe;color:#075985'};" title="${esc(QUALIF_NOME[q.k])}">🎓 ${esc(q.l)} ${q.st === 'vencido' ? 'vencido' : 'até'} ${fmtDate(q.ate)}</span>`).join('')}</div>` : ''}
             <div class="presenca-grid">${dias.map(d => { const p = mapa[d], s = p ? ST_PRES[p.status] || ST_PRES.presente : null;
-                return `<div class="presenca-dia ${s ? s[1] : 'vazio'}" title="${fmtDate(d)}${p ? ': ' + s[0] : ''}">${+d.slice(8)}</div>`; }).join('')}</div>
+                return `<div class="presenca-dia ${s ? s[1] : 'vazio'}" title="${fmtDate(d)}${p ? ': ' + esc(situacaoPonto(p)) : ''}">${+d.slice(8)}</div>`; }).join('')}</div>
             ${f.ativo !== false ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;"><button class="btn-sm btn-sm-red" onclick="registrarPonto(${jsArg(f.id)})">📅 Ponto</button><button class="btn-sm btn-sm-dark" onclick="historicoFunc(${jsArg(f.id)})">📊 Histórico</button></div>` : ''}
             </div></div>`;
     }).join('');
@@ -3688,27 +3719,51 @@ function chamadaDia(data) {
     const funcs = funcsObra().filter(f => f.ativo !== false).sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
     if (!funcs.length) { alert('Cadastre a equipe primeiro.'); return; }
     data = data || hojeISO();
-    const pres = Object.fromEntries(dbGet('presencas').filter(p => p.data === data).map(p => [p.func_id, p]));
-    const p0 = Object.values(pres)[0];
+    const idsF = new Set(funcs.map(f => f.id));
+    const pres = Object.fromEntries(dbGet('presencas').filter(p => p.data === data && idsF.has(p.func_id)).map(p => [p.func_id, p]));
+    const regs = Object.values(pres), p0 = regs.find(p => p.status === 'presente' && p.entrada), pt = regs.find(p => p.tipo_dia);
+    const tipo = pt ? pt.tipo_dia : tipoDiaData(data), nomeFer = (regs.find(p => p.feriado_nome) || {}).feriado_nome || feriadoNacional(data);
+    const padrao = regs.length ? '' : tipo === 'normal' ? 'presente' : 'folga';
     $('detalheContent').innerHTML = `<div class="modal-title">✅ Chamada do dia</div>
         <div class="form-row3"><div class="form-group"><label>Data</label><input type="date" id="chData" value="${data}" max="${hojeISO()}" onchange="chamadaDia(this.value)"></div>
             <div class="form-group"><label>Entrada</label><input type="time" id="chEnt" value="${esc(p0 ? p0.entrada : '07:00')}"></div>
-            <div class="form-group"><label>Saída</label><input type="time" id="chSai" value="${esc(p0 ? p0.saida : '17:00')}"></div></div>
-        <div class="btn-row" style="margin-bottom:6px;"><button class="btn-sm btn-sm-green" onclick="document.querySelectorAll('#chLista select').forEach(s=>s.value='presente')">Todos presentes</button><button class="btn-sm btn-sm-gray" onclick="document.querySelectorAll('#chLista select').forEach(s=>s.value='')">Limpar</button></div>
+            <div class="form-group"><label>Saída</label><input type="time" id="chSai" value="${esc(p0 ? p0.saida || '' : '17:00')}"></div></div>
+        <label>Tipo do dia</label>
+        <div class="dia-abas" id="chTipo" data-tipo="${tipo}">${TIPOS_DIA.map(([k, l]) => `<button type="button" data-t="${k}" aria-pressed="${k === tipo}" onclick="chamadaTipo('${k}')">${l}</button>`).join('')}</div>
+        <div class="form-group" id="chFerBox"${tipo === 'feriado' ? '' : ' hidden'}><label for="chFer">Nome do feriado</label><input type="text" id="chFer" maxlength="60" placeholder="Ex: Aniversário da cidade" value="${esc(nomeFer)}"></div>
+        <div class="hint" id="chDica"${tipo === 'normal' ? ' hidden' : ''} style="margin-bottom:8px;">Quem não trabalhou fica como <b>Folga</b> (não conta falta). Quem trabalhou, marque <b>Presente</b>.</div>
+        <div class="btn-row" style="margin-bottom:6px;"><button class="btn-sm btn-sm-green" onclick="document.querySelectorAll('#chLista select').forEach(s=>s.value='presente')">Todos presentes</button><button class="btn-sm btn-sm-dark" onclick="document.querySelectorAll('#chLista select').forEach(s=>s.value='folga')">Todos de folga</button><button class="btn-sm btn-sm-gray" onclick="document.querySelectorAll('#chLista select').forEach(s=>s.value='')">Limpar</button></div>
         <div id="chLista">${funcs.map(f => `<div class="chamada-row"><div><strong>${esc(f.nome)}</strong><div class="small muted">${esc(f.cargo)}</div></div>
-            <select data-func="${esc(f.id)}"><option value="">— sem registro</option>${Object.entries(ST_PRES).map(([k, [l]]) => `<option value="${k}"${pres[f.id] && pres[f.id].status === k ? ' selected' : (!pres[f.id] && k === 'presente' && !Object.keys(pres).length ? ' selected' : '')}>${l}</option>`).join('')}</select></div>`).join('')}</div>
+            <select data-func="${esc(f.id)}"${pres[f.id] ? '' : ' data-novo'}><option value="">— sem registro</option>${Object.entries(ST_PRES).map(([k, [l]]) => `<option value="${k}"${pres[f.id] && pres[f.id].status === k ? ' selected' : (!pres[f.id] && k === padrao ? ' selected' : '')}>${l}</option>`).join('')}</select></div>`).join('')}</div>
         <button class="btn-primary" style="margin-top:12px;" onclick="salvarChamada()">SALVAR CHAMADA</button>`;
     abrirModal('modalDetalhe');
+}
+function chamadaTipo(t) {
+    const box = $('chTipo'), antes = box.dataset.tipo; box.dataset.tipo = t;
+    box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t));
+    $('chFerBox').hidden = t !== 'feriado'; $('chDica').hidden = t === 'normal';
+    if ((antes === 'normal') === (t === 'normal')) return;
+    // só muda a sugestão de quem ainda não tem registro salvo neste dia
+    const temSalvo = !!document.querySelector('#chLista select:not([data-novo])');
+    document.querySelectorAll('#chLista select[data-novo]').forEach(s => {
+        if (t !== 'normal') { if (!s.value || s.value === 'presente') s.value = 'folga'; }
+        else if (s.value === 'folga') s.value = temSalvo ? '' : 'presente';
+    });
 }
 function salvarChamada() {
     const data = $('chData').value, ent = $('chEnt').value, sai = $('chSai').value;
     if (!data || data > hojeISO()) { alert('Data inválida.'); return; }
+    const tipo = $('chTipo').dataset.tipo, fer = tipo === 'feriado' ? $('chFer').value.trim() : '';
+    // horário não mexido: cada um mantém o que já estava gravado (ex.: entrada pelo GPS)
+    const mesmoHor = ent === $('chEnt').defaultValue && sai === $('chSai').defaultValue;
     let n = 0;
     document.querySelectorAll('#chLista select').forEach(s => {
         const id = 'pres_' + s.dataset.func + '_' + data, atual = dbUm('presencas', id);
         if (!s.value) { if (atual) dbDelete('presencas', id); return; }
-        if (atual && atual.status === s.value && atual.entrada === ent && atual.saida === sai) return;
-        if (dbSave('presencas', Object.assign({}, atual || {}, { id, obra_id: obraAtual, func_id: s.dataset.func, data, status: s.value, entrada: s.value === 'presente' ? ent : '', saida: s.value === 'presente' ? sai : '', horasExtra: atual ? atual.horasExtra || 0 : 0 }))) n++;
+        const pr = s.value === 'presente', manter = pr && mesmoHor && atual && atual.status === 'presente';
+        const novo = { id, obra_id: obraAtual, func_id: s.dataset.func, data, status: s.value, tipo_dia: tipo, feriado_nome: fer, entrada: manter ? atual.entrada || '' : pr ? ent : '', saida: manter ? atual.saida || '' : pr ? sai : '', horasExtra: pr && atual ? atual.horasExtra || 0 : 0 };
+        if (atual && Object.keys(novo).every(k => (atual[k] || '') === (novo[k] || ''))) return;
+        if (dbSave('presencas', Object.assign({}, atual || {}, novo))) n++;
     });
     fecharModal('modalDetalhe'); renderAba(); mostrarToast(`✅ Chamada de ${fmtDate(data)} salva.`);
 }
@@ -3717,13 +3772,19 @@ async function registrarPonto(funcId, data) {
     if (!podeGravar()) return;
     data = data || hojeISO();
     const p = dbUm('presencas', 'pres_' + funcId + '_' + data);
-    const v = await formulario({ titulo: '📅 Ponto — ' + f.nome, valores: p || { data, status: 'presente', entrada: '07:00', saida: '17:00' },
+    let dataAnt = data;
+    const v = await formulario({ titulo: '📅 Ponto — ' + f.nome, valores: p ? Object.assign({}, p, { tipo_dia: tipoDia(p), feriado_nome: p.feriado_nome || feriadoNacional(p.data) }) : { data, status: 'presente', tipo_dia: tipoDiaData(data), feriado_nome: feriadoNacional(data), entrada: '07:00', saida: '17:00' },
+        aoMudar: x => { if (!x.data || x.data === dataAnt) return; dataAnt = x.data; $('ff_tipo_dia').value = tipoDiaData(x.data); $('ff_feriado_nome').value = feriadoNacional(x.data); formVisibilidade(); },
         campos: [{ id: 'data', label: 'Data', tipo: 'date', req: true, linha: 'a', max: hojeISO() }, { id: 'status', label: 'Situação', tipo: 'select', opcoes: Object.entries(ST_PRES).map(([k, [l]]) => [k, l]), linha: 'a' },
+            { id: 'tipo_dia', label: 'Tipo do dia', tipo: 'select', opcoes: TIPOS_DIA, hint: 'Trabalhou no sábado, domingo ou feriado: Presente. Não trabalhou: Folga.' },
+            { id: 'feriado_nome', label: 'Nome do feriado', placeholder: 'Ex: Aniversário da cidade', maxlen: 60, se: x => x.tipo_dia === 'feriado' },
             { id: 'entrada', label: 'Entrada', tipo: 'time', linha: 'b', se: x => x.status === 'presente' }, { id: 'saida', label: 'Saída', tipo: 'time', linha: 'b', se: x => x.status === 'presente' },
             { id: 'horasExtra', label: 'Horas extras', tipo: 'number', min: 0, max: 12, step: '0.5', se: x => x.status === 'presente' },
             { id: 'obs', label: 'Observação', placeholder: 'Ex: atestado médico, saiu mais cedo', maxlen: 200 }],
         validar: x => x.data > hojeISO() ? 'Não é possível registrar ponto em data futura.' : null });
     if (!v) return;
+    if (v.tipo_dia !== 'feriado') v.feriado_nome = '';
+    if (v.status !== 'presente') Object.assign(v, { entrada: '', saida: '', horasExtra: 0 });
     const id = 'pres_' + funcId + '_' + v.data;
     if (p && p.data !== v.data) dbDelete('presencas', p.id);
     if (!dbSave('presencas', Object.assign({ horasExtra: 0 }, dbUm('presencas', id) || {}, v, { id, obra_id: obraAtual, func_id: funcId }))) return;
@@ -3732,13 +3793,14 @@ async function registrarPonto(funcId, data) {
 function historicoFunc(funcId) {
     const f = dbUm('funcionarios', funcId); if (!f) return;
     const hist = presFunc(funcId).sort((a, b) => b.data.localeCompare(a.data));
-    const pres = hist.filter(p => p.status === 'presente'), he = pres.reduce((s, p) => s + n0(p.horasExtra), 0);
+    const pres = hist.filter(p => p.status === 'presente'), he = pres.reduce((s, p) => s + n0(p.horasExtra), 0), rd = resumoDias(hist);
     $('detalheContent').innerHTML = `<div class="modal-title">📊 ${esc(f.nome)}</div>
         <div class="stats-row"><div class="stat-card"><div class="stat-num" style="color:var(--verde)">${pres.length}</div><div class="stat-label">Presenças</div></div>
-        <div class="stat-card"><div class="stat-num">${hist.length - pres.length}</div><div class="stat-label">Faltas</div></div>
+        <div class="stat-card"><div class="stat-num">${hist.filter(ehFalta).length}</div><div class="stat-label">Faltas</div></div>
         <div class="stat-card"><div class="stat-num">${fmtN(he, 1)}</div><div class="stat-label">Horas extras</div></div></div>
-        ${hist.map(p => { const s = ST_PRES[p.status] || ST_PRES.presente; return `<div class="mov-row ${p.status === 'presente' ? 'mov-entrada' : 'mov-saida'}"><div><strong>${fmtDateFull(p.data)}</strong>${p.obs ? `<div class="small muted">${esc(p.obs)}</div>` : ''}</div>
-            <div style="text-align:right;"><div class="small" style="font-weight:700;">${s[0]}</div>${p.status === 'presente' ? `<div class="small muted">${esc(p.entrada || '')} → ${esc(p.saida || '')}${n0(p.horasExtra) ? ' +' + fmtN(p.horasExtra, 1) + 'h' : ''}</div>` : ''}
+        <div class="small" style="text-align:center;margin-bottom:10px;">Trabalhou em: <b>${rd.sabado}</b> sábado(s) · <b>${rd.domingo}</b> domingo(s) · <b>${rd.feriado}</b> feriado(s) — Folgas: <b>${rd.folga}</b></div>
+        ${hist.map(p => { return `<div class="mov-row ${ehFalta(p) ? 'mov-saida' : 'mov-entrada'}"><div><strong>${fmtDateFull(p.data)}</strong>${p.obs ? `<div class="small muted">${esc(p.obs)}</div>` : ''}</div>
+            <div style="text-align:right;"><div class="small" style="font-weight:700;">${esc(situacaoPonto(p))}</div>${p.status === 'presente' ? `<div class="small muted">${esc(p.entrada || '')} → ${esc(p.saida || '')}${n0(p.horasExtra) ? ' +' + fmtN(p.horasExtra, 1) + 'h' : ''}</div>` : ''}
             <button class="btn-icon" onclick="fecharModal('modalDetalhe');registrarPonto(${jsArg(funcId)},${jsArg(p.data)})">✏️</button></div></div>`; }).join('') || '<p class="muted" style="text-align:center;padding:16px;">Nenhum registro.</p>'}`;
     abrirModal('modalDetalhe');
 }
@@ -3753,15 +3815,15 @@ async function folhaPeriodo() {
     const funcs = funcsObra(), linhas = [];
     funcs.forEach(f => {
         const p = presFunc(f.id).filter(x => x.data >= v.ini && x.data <= v.fim); if (!p.length && f.ativo === false) return;
-        const dias = p.filter(x => x.status === 'presente').length, faltas = p.length - dias, he = p.reduce((s, x) => s + n0(x.horasExtra), 0);
+        const dias = p.filter(x => x.status === 'presente').length, faltas = p.filter(ehFalta).length, rd = resumoDias(p), he = p.reduce((s, x) => s + n0(x.horasExtra), 0);
         const d = tipoValor(f) === 'dia', total = d ? dias * n0(f.valor) + he * (n0(f.valor) / n0(v.jornada || 8)) * n0(v.mult || 1.5) : 0;
-        linhas.push({ f, dias, faltas, he, total, d });
+        linhas.push({ f, dias, faltas, rd, he, total, d });
     });
     const total = linhas.reduce((s, l) => s + l.total, 0);
     folhaPeriodo.ultima = { v, linhas, total };
     $('detalheContent').innerHTML = `<div class="modal-title">💵 Folha ${fmtDate(v.ini)} a ${fmtDate(v.fim)}</div>
         <div class="tabela-wrap"><table class="tab"><thead><tr><th>Funcionário</th><th class="n">Dias</th><th class="n">Faltas</th><th class="n">H.E.</th><th class="n">Valor</th></tr></thead><tbody>
-        ${linhas.map(l => `<tr><td>${esc(l.f.nome)}<div class="small muted">${esc(l.f.cargo)} · ${l.d ? brl(l.f.valor) + '/dia' : 'mensalista'}</div></td><td class="n">${l.dias}</td><td class="n">${l.faltas}</td><td class="n">${fmtN(l.he, 1)}</td><td class="n"><b>${l.d ? brl(l.total) : '—'}</b></td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;">Sem registros no período.</td></tr>'}
+        ${linhas.map(l => `<tr><td>${esc(l.f.nome)}<div class="small muted">${esc(l.f.cargo)} · ${l.d ? brl(l.f.valor) + '/dia' : 'mensalista'}</div><div class="small muted">Sáb ${l.rd.sabado} · Dom ${l.rd.domingo} · Fer ${l.rd.feriado}<br>Folgas ${l.rd.folga}</div></td><td class="n">${l.dias}</td><td class="n">${l.faltas}</td><td class="n">${fmtN(l.he, 1)}</td><td class="n"><b>${l.d ? brl(l.total) : '—'}</b></td></tr>`).join('') || '<tr><td colspan="5" class="muted" style="text-align:center;">Sem registros no período.</td></tr>'}
         </tbody><tfoot><tr><td colspan="4">TOTAL DIARISTAS</td><td class="n">${brl(total)}</td></tr></tfoot></table></div>
         <div class="btn-row" style="margin-top:12px;"><button class="btn-primary" onclick="folhaLancar()" ${total ? '' : 'disabled'}>💰 LANÇAR NO FINANCEIRO</button><button class="btn-dark" onclick="folhaPdf()">📄 PDF / recibo</button></div>`;
     abrirModal('modalDetalhe');
@@ -3776,9 +3838,9 @@ function folhaLancar() {
 function folhaPdf() {
     const { v, linhas, total } = folhaPeriodo.ultima, o = obraAtualObj();
     const html = docCabecalho('FOLHA DE PAGAMENTO — DIARISTAS', `Período ${fmtDate(v.ini)} a ${fmtDate(v.fim)}`) + docObra(o) +
-        `<div class="doc-sec">Resumo por funcionário</div><table class="doc-tab"><thead><tr><th>Funcionário</th><th>Função</th><th class="n">Diária</th><th class="n">Dias</th><th class="n">Faltas</th><th class="n">H.E.</th><th class="n">Total</th><th style="width:120px;">Assinatura</th></tr></thead><tbody>` +
-        linhas.filter(l => l.d).map(l => `<tr><td>${esc(l.f.nome)}${l.f.cpf ? '<br><span style="color:#666">CPF ' + esc(l.f.cpf) + '</span>' : ''}</td><td>${esc(l.f.cargo)}</td><td class="n">${fmt(l.f.valor)}</td><td class="n">${l.dias}</td><td class="n">${l.faltas}</td><td class="n">${fmtN(l.he, 1)}</td><td class="n"><b>${fmt(l.total)}</b></td><td style="border-bottom:1px solid #999;"></td></tr>`).join('') +
-        `</tbody><tfoot><tr><td colspan="6">TOTAL</td><td class="n">${fmt(total)}</td><td></td></tr></tfoot></table><div class="small" style="color:#555;">Hora extra = diária ÷ ${fmtN(v.jornada)}h × ${fmtN(v.mult)}.</div>` + docRodape();
+        `<div class="doc-sec">Resumo por funcionário</div><table class="doc-tab"><thead><tr><th>Funcionário</th><th>Função</th><th class="n">Diária</th><th class="n">Dias</th><th class="n">Sáb.</th><th class="n">Dom.</th><th class="n">Fer.</th><th class="n">Folgas</th><th class="n">Faltas</th><th class="n">H.E.</th><th class="n">Total</th><th style="width:120px;">Assinatura</th></tr></thead><tbody>` +
+        linhas.filter(l => l.d).map(l => `<tr><td>${esc(l.f.nome)}${l.f.cpf ? '<br><span style="color:#666">CPF ' + esc(l.f.cpf) + '</span>' : ''}</td><td>${esc(l.f.cargo)}</td><td class="n">${fmt(l.f.valor)}</td><td class="n">${l.dias}</td><td class="n">${l.rd.sabado}</td><td class="n">${l.rd.domingo}</td><td class="n">${l.rd.feriado}</td><td class="n">${l.rd.folga}</td><td class="n">${l.faltas}</td><td class="n">${fmtN(l.he, 1)}</td><td class="n"><b>${fmt(l.total)}</b></td><td style="border-bottom:1px solid #999;"></td></tr>`).join('') +
+        `</tbody><tfoot><tr><td colspan="10">TOTAL</td><td class="n">${fmt(total)}</td><td></td></tr></tfoot></table><div class="small" style="color:#555;">Sáb., Dom. e Fer. = dias trabalhados em sábado, domingo e feriado (já incluídos em Dias). Hora extra = diária ÷ ${fmtN(v.jornada)}h × ${fmtN(v.mult)}.</div>` + docRodape();
     fecharModal('modalDetalhe'); abrirDoc('Folha ' + fmtDate(v.ini) + ' a ' + fmtDate(v.fim) + ' - ' + o.nome, html);
 }
 
@@ -4901,8 +4963,8 @@ async function gerarRelatorio() {
     }
     if (sec.includes('equipe')) {
         const funcs = funcsObra();
-        if (funcs.length) h += `<div class="doc-sec">Equipe e presença no período</div><table class="doc-tab"><thead><tr><th>Funcionário</th><th>Função</th><th>Contrato</th><th class="n">Presenças</th><th class="n">Faltas</th><th class="n">H.E.</th><th>EPIs</th></tr></thead><tbody>${funcs.map(f => { const p = presFunc(f.id).filter(x => noP(x.data)), pr = p.filter(x => x.status === 'presente');
-            return `<tr><td>${esc(f.nome)}${f.ativo === false ? ' (desligado)' : ''}</td><td>${esc(f.cargo)}</td><td>${esc(f.contrato || '')}</td><td class="n">${pr.length}</td><td class="n">${p.length - pr.length}</td><td class="n">${fmtN(pr.reduce((s, x) => s + n0(x.horasExtra), 0), 1)}</td><td>${esc((f.epis || []).join(', ') || '—')}</td></tr>`; }).join('')}</tbody></table>`;
+        if (funcs.length) h += `<div class="doc-sec">Equipe e presença no período</div><table class="doc-tab"><thead><tr><th>Funcionário</th><th>Função</th><th>Contrato</th><th class="n">Presenças</th><th class="n">Sáb/Dom/Fer</th><th class="n">Folgas</th><th class="n">Faltas</th><th class="n">H.E.</th><th>EPIs</th></tr></thead><tbody>${funcs.map(f => { const p = presFunc(f.id).filter(x => noP(x.data)), pr = p.filter(x => x.status === 'presente'), rd = resumoDias(p);
+            return `<tr><td>${esc(f.nome)}${f.ativo === false ? ' (desligado)' : ''}</td><td>${esc(f.cargo)}</td><td>${esc(f.contrato || '')}</td><td class="n">${pr.length}</td><td class="n">${rd.sabado}/${rd.domingo}/${rd.feriado}</td><td class="n">${rd.folga}</td><td class="n">${p.filter(ehFalta).length}</td><td class="n">${fmtN(pr.reduce((s, x) => s + n0(x.horasExtra), 0), 1)}</td><td>${esc((f.epis || []).join(', ') || '—')}</td></tr>`; }).join('')}</tbody></table>`;
     }
     if (sec.includes('estoque')) {
         const mats = dbObra('materiais'), movs = dbObra('movimentos');
