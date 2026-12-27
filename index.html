@@ -57,6 +57,9 @@
         .user-chip:empty{display:none;}
         .btn-sair{background:transparent;color:#aaa;border:1px solid #444;padding:5px 10px;border-radius:4px;font-size:11px;cursor:pointer;font-family:'Oswald',sans-serif;letter-spacing:0.5px;}
         .btn-sair:hover{background:var(--vermelho);border-color:var(--vermelho);color:white;}
+        .btn-olho{display:flex;align-items:center;gap:5px;padding:5px 8px;color:#ddd;white-space:nowrap;}
+        .btn-olho[aria-pressed=true],.btn-olho[aria-pressed=true]:hover{background:var(--amarelo);border-color:var(--amarelo);color:#1F2328;}
+        body.ocultar-valores input.campo-dinheiro:not(:focus){-webkit-text-security:disc;}
         .btn-qr{display:flex;align-items:center;padding:5px 7px;color:#ddd;}
         .logo svg{flex-shrink:0;}
         @media(max-width:420px){.logo-text{display:none;}}
@@ -611,6 +614,7 @@
             <div class="logo-text"><h1><span>FOSTER</span> OBRAS</h1><p>Gestão de Obras Digital</p></div>
         </a>
         <div class="header-right">
+            <button class="btn-sair btn-olho" type="button" id="btnOcultar" onclick="alternarValores()" aria-pressed="false" title="Ocultar valores na tela" aria-label="Ocultar valores na tela"></button>
             <button class="btn-sair btn-qr" type="button" onclick="FosterQR.abrir()" title="Mostrar QR Code do app" aria-label="Mostrar QR Code do app"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M17 20h4v-3"/></svg></button>
             <div class="user-chip" id="syncStatus" aria-live="polite"></div>
             <div class="user-chip" id="userInfo" style="cursor:pointer;" onclick="irAba('conta')"></div>
@@ -3334,7 +3338,7 @@ function renderItensOrc() {
             <td><input value="${esc(it.desc || '')}" placeholder="Descrição do serviço" oninput="orc.itens[${i}].desc=this.value;agendarSalvarOrc()"${ro} style="width:100%;min-width:190px;"></td>
             <td class="c"><input value="${esc(it.unid || '')}" oninput="orc.itens[${i}].unid=this.value;agendarSalvarOrc()"${ro} style="width:50px;text-align:center;"></td>
             <td class="n"><input inputmode="decimal" data-qtd value="${esc(it.qtd == null ? '' : String(it.qtd).replace('.', ','))}" oninput="orc.itens[${i}].qtd=num(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${ro} style="width:72px;text-align:right;"></td>
-            <td class="n"><input inputmode="decimal" value="${esc(it.preco == null ? '' : String(it.preco).replace('.', ','))}" oninput="orc.itens[${i}].preco=numReal(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${temComp(it) ? ' readonly title="Preço calculado pela composição. Toque em 🧮 para mudar."' : ro} style="width:92px;text-align:right;${temComp(it) ? 'background:#eef6ff;' : ''}"></td>
+            <td class="n"><input data-dinheiro inputmode="decimal" value="${esc(it.preco == null ? '' : String(it.preco).replace('.', ','))}" oninput="orc.itens[${i}].preco=numReal(this.value);agendarSalvarOrc();atualizarTotaisOrc()"${temComp(it) ? ' readonly title="Preço calculado pela composição. Toque em 🧮 para mudar."' : ro} style="width:92px;text-align:right;${temComp(it) ? 'background:#eef6ff;' : ''}"></td>
             <td class="n" id="tot_${i}" style="font-weight:600;"></td><td style="white-space:nowrap;">${ro ? '' : `<button class="btn-icon" onclick="editarComposicao(${i})" title="Composição de custo" aria-label="Composição de custo"${temComp(it) ? '' : ' style="opacity:.45;"'}>🧮</button><button class="btn-icon" onclick="remItemOrc(${i})" aria-label="Remover">✕</button>`}</td></tr>`;
     }).join('');
     atualizarTotaisOrc();
@@ -3485,7 +3489,7 @@ function editarMedicao(id) {
     const linhas = o.itens.map(it => {
         if (it.tipo === 'grupo') { g++; n = 0; return `<tr class="grupo"><td colspan="7">${g} — ${esc(it.desc)}</td></tr>`; }
         n++; const ant = medidoAntes(meds, medEdit, it.id), atual = n0(medEdit.itens[it.id]);
-        return `<tr><td class="muted">${g ? g + '.' + n : n}</td><td>${esc(it.desc)}<div class="small muted">${esc(it.codigo || '')} · ${fmt(n0(it.preco) * f)}/${esc(it.unid || 'un')}</div></td>
+        return `<tr><td class="muted">${g ? g + '.' + n : n}</td><td>${esc(it.desc)}<div class="small muted">${esc(it.codigo || '')} · <span data-dinheiro>${fmt(n0(it.preco) * f)}</span>/${esc(it.unid || 'un')}</div></td>
             <td class="n">${fmtN(it.qtd, 3)}</td><td class="n">${fmtN(ant, 3)}</td>
             <td class="n"><input inputmode="decimal" data-qtd data-item="${esc(it.id)}" value="${atual ? String(atual).replace('.', ',') : ''}" placeholder="0" oninput="medAtualiza()" style="width:80px;text-align:right;border:1px solid var(--borda);background:#fff;"></td>
             <td class="n" id="medAc_${esc(it.id)}"></td><td class="n" id="medVl_${esc(it.id)}"></td></tr>`;
@@ -4231,8 +4235,8 @@ function htmlMapaCotacao(c) {
     const cots = c.cotacoes || [], melhor = melhorCotacao(c);
     const menorItem = it => Math.min(...cots.map(q => num((q.precos || {})[it.id])).filter(x => x != null));
     return `<table class="doc-tab" style="margin-top:8px;"><thead><tr><th>Item</th><th class="n">Qtd</th>${cots.map((q, k) => `<th class="n">${k === melhor ? '⭐ ' : ''}${esc(q.forn)}</th>`).join('')}</tr></thead><tbody>` +
-        (c.itens || []).map(it => { const mi = menorItem(it); return `<tr><td>${esc(it.desc)}</td><td class="n">${fmtN(it.qtd, 3)} ${esc(it.unid)}</td>${cots.map(q => { const p = num((q.precos || {})[it.id]); return `<td class="n"${p != null && p === mi && cots.length > 1 ? ' style="background:#ecfdf5;font-weight:700;"' : ''}>${p != null ? fmt(p) + '<br><span style="color:#666;">' + fmt(p * n0(it.qtd)) + '</span>' : '—'}</td>`; }).join('')}</tr>`; }).join('') +
-        `<tr><td colspan="2"><b>Frete</b></td>${cots.map(q => `<td class="n">${fmt(q.frete)}</td>`).join('')}</tr>
+        (c.itens || []).map(it => { const mi = menorItem(it); return `<tr><td>${esc(it.desc)}</td><td class="n">${fmtN(it.qtd, 3)} ${esc(it.unid)}</td>${cots.map(q => { const p = num((q.precos || {})[it.id]); return `<td class="n" data-dinheiro${p != null && p === mi && cots.length > 1 ? ' style="background:#ecfdf5;font-weight:700;"' : ''}>${p != null ? fmt(p) + '<br><span style="color:#666;">' + fmt(p * n0(it.qtd)) + '</span>' : '—'}</td>`; }).join('')}</tr>`; }).join('') +
+        `<tr><td colspan="2"><b>Frete</b></td>${cots.map(q => `<td class="n" data-dinheiro>${fmt(q.frete)}</td>`).join('')}</tr>
         <tr><td colspan="2"><b>TOTAL</b></td>${cots.map((q, k) => { const t = totalCotacao(c, k); return `<td class="n"><b>${t.falta ? 'incompleta' : brl(t.total)}</b></td>`; }).join('')}</tr>
         <tr><td colspan="2">Prazo · pagamento</td>${cots.map(q => `<td class="n">${esc(q.prazo || '—')}<br>${esc(q.cond || '—')}</td>`).join('')}</tr></tbody></table>` +
         (melhor >= 0 ? `<p style="font-size:11px;margin-top:8px;">⭐ Menor preço total: <b>${esc(cots[melhor].forn)}</b> — ${brl(totalCotacao(c, melhor).total)}. Em verde, o menor preço de cada item.</p>` : '');
@@ -5892,6 +5896,59 @@ mostrarDemo = function (servicos) {
 };
 
 // =====================================================================
+// =====================================================================
+// OCULTAR VALORES NA TELA (para usar o app na obra com gente por perto)
+// Só muda o que aparece: dados, cálculos, PDFs e mensagens continuam com os valores.
+// A escolha fica guardada no aparelho.
+// =====================================================================
+const OCULTO = 'R$\u00a0••••';
+const RE_REAIS = /R\$[\s\u00a0]*[-−]?\d[\d.]*(?:,\d+)?/g;
+const RE_SO_VALOR = /[-−+]?\d{1,3}(?:\.\d{3})*,\d{2}(?!\d)/g; // valores sem "R$", só onde se sabe que é dinheiro
+const DINHEIRO_SEM_CIFRAO = '[id^="tot_"], [id^="sub_"], [id^="medVl_"], .ins-tot, [data-dinheiro]';
+const SEM_OCULTAR = '#printView, #landingScreen, .pix-box, .plano-preco, textarea, script, style';
+let valoresOcultos = false; const textoReal = new Map();
+function ocultarNo(n) {
+    const s = n.data, pai = n.parentElement;
+    if (!pai || !/\d/.test(s) || pai.closest(SEM_OCULTAR)) return;
+    let novo = s.replace(RE_REAIS, OCULTO);
+    if (pai.closest(DINHEIRO_SEM_CIFRAO)) novo = novo.replace(RE_SO_VALOR, '••••');
+    if (novo !== s) { textoReal.set(n, [s, novo]); n.data = novo; }
+}
+function marcarCampoDinheiro(c) {
+    const r = c.labels && c.labels[0] ? c.labels[0].textContent : '';
+    c.classList.toggle('campo-dinheiro', !!c.value && (c.hasAttribute('data-dinheiro') || c.classList.contains('ins-preco') || /R\$/.test(r)));
+}
+function ocultarEm(raiz) {
+    if (raiz.nodeType === 3) return ocultarNo(raiz);
+    if (raiz.nodeType !== 1) return;
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); let n; const nos = [];
+    while ((n = w.nextNode())) nos.push(n);
+    nos.forEach(ocultarNo);
+    if (raiz.matches('input')) marcarCampoDinheiro(raiz);
+    raiz.querySelectorAll('input').forEach(marcarCampoDinheiro);
+}
+const vigiaValores = new MutationObserver(l => {
+    l.forEach(m => { if (m.type === 'characterData') ocultarNo(m.target); else m.addedNodes.forEach(ocultarEm); });
+    for (const n of textoReal.keys()) if (!n.isConnected) textoReal.delete(n);
+});
+document.addEventListener('focusout', e => { if (valoresOcultos && e.target.matches && e.target.matches('input')) marcarCampoDinheiro(e.target); });
+function aplicarOcultar(ligar) {
+    valoresOcultos = ligar;
+    document.body.classList.toggle('ocultar-valores', ligar);
+    vigiaValores.disconnect();
+    if (ligar) { ocultarEm(document.body); vigiaValores.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+    else { textoReal.forEach(([real, mascara], n) => { if (n.data === mascara) n.data = real; }); textoReal.clear(); }
+    const b = $('btnOcultar'), t = ligar ? 'Mostrar valores na tela' : 'Ocultar valores na tela';
+    b.setAttribute('aria-pressed', ligar); b.title = t; b.setAttribute('aria-label', t);
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${ligar ? '<path d="M4 4l16 16"/>' : ''}</svg>`;
+}
+function alternarValores() {
+    aplicarOcultar(!valoresOcultos);
+    try { localStorage.setItem('fo_ocultar_valores', valoresOcultos ? '1' : '0'); } catch (e) {}
+    mostrarToast(valoresOcultos ? '🙈 Valores ocultos na tela. PDFs e mensagens saem com os valores.' : '👁️ Valores visíveis.', 3000);
+}
+(() => { let g = null; try { g = localStorage.getItem('fo_ocultar_valores'); } catch (e) {} aplicarOcultar(g === '1'); })();
+
 inicializar();
 </script>
 <!-- ═══════════ FOSTER QR — Compartilhar por QR Code (Foster Tech Soluções) ═══════════
